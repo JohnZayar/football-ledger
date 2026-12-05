@@ -296,6 +296,13 @@
         border-radius:9px; border:1.5px solid var(--line); background:var(--card); color:var(--ink);
         min-height:2.2rem;
       }
+      /* v2.37 — ပွဲအကုန် ခလုတ် (Pho Dec 6 01:02): လည်ဂျာ အပေါ်တန်း သေးသေး; ON = ရွှေ */
+      .ledger-showall-btn{
+        flex:none; font-size:13.5px; font-weight:700; padding:3px 10px;
+        border-radius:9px; border:1.5px solid var(--line); background:var(--card); color:var(--ink);
+        min-height:2.2rem;
+      }
+      .ledger-showall-btn.on{ background:#f5b301; border-color:#f5b301; color:#1a1200; }
       #limiteArea{ flex:none; }
       #limiteArea.editing{ flex:1 1 100%; }
       .limite-box{
@@ -807,6 +814,7 @@
         <div class="ledger-top">
           <h2 class="page-title">လည်ဂျာ</h2>
           <select id="ledgerPerson" aria-label="လူ ရွေးရန်"></select>
+          <button type="button" class="ledger-showall-btn" id="ledgerShowAll" aria-pressed="false">ပွဲအကုန်</button>
           <div id="limiteArea"></div>
         </div>
         <div id="ledgerMatches"></div>
@@ -945,7 +953,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.36 · versionCode 47</div>
+        <div class="set-version">v2.37 · versionCode 48</div>
       </section>
     </main>
 
@@ -2759,13 +2767,41 @@
       return map;
     }
 
+    /* v2.37 — ပွဲ စကန်ပြီးလား ("HH:MM" ကို ဖုန်းအချိန် (Yangon) နဲ့ နှိုင်း;
+       ဖတ်မရတဲ့ အချိန်ဆို fail-open: ဘယ်တော့မှ မဖျောက်) */
+    function fixtureStarted(mt){
+      var m = String(mt.time || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return false;
+      var now = new Date();
+      return (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) <= (now.getHours() * 60 + now.getMinutes());
+    }
+    /* v2.37 — ပွဲအကုန် ခလုတ် (in-memory; app ပြန်ဖွင့်ရင် OFF ပြန်ဖြစ်) */
+    var ledgerShowAll = false;
+    function setLedgerShowAll(on){
+      ledgerShowAll = !!on;
+      var b = document.getElementById('ledgerShowAll');
+      if (b){ b.classList.toggle('on', ledgerShowAll); b.setAttribute('aria-pressed', ledgerShowAll ? 'true' : 'false'); }
+      renderLedger();
+    }
+
     function renderLedger(){
       var filter = ledgerPerson.value;
       var pMap = filter ? personMatchAmounts(filter) : null;
       var nets = matchNets();
       var dayMs = dayMatches();
+      /* v2.37 — ပွဲစကန်ပြီးပွဲ အလိုလို ဖျောက် (Pho Dec 6 01:02):
+         ဒီနေ့ပဲ၊ ခလုတ် OFF မှ ဖျောက်; ပွဲအကုန် ON ဆို အားလုံးပြန်; တခြားနေ့ = အားလုံးပြ။
+         ဖျောက်တာ display ပဲ — matchNets/အချုပ် က ဘောက်ချာကနေ တွက်တာမို့ မပြောင်း။ */
+      var hiddenStarted = 0;
+      if (!ledgerShowAll && currentDate === dateToIso(new Date())){
+        dayMs = dayMs.filter(function(mt){ if (fixtureStarted(mt)){ hiddenStarted++; return false; } return true; });
+      }
       if (!dayMs.length){
-        ledgerMatches.innerHTML = '<div class="empty-note">ဒီနေ့ (' + fmtDate(currentDate) + ') အတွက် ပွဲစဉ် မရှိသေးပါ · ပွဲစဉ် စာမျက်နှာမှာ ထည့်ပါ</div>';
+        if (hiddenStarted > 0){
+          ledgerMatches.innerHTML = '<div class="empty-note">ပွဲစကန်ပြီးပွဲတွေ ဖျောက်ထားတယ် · ပွဲအကုန် ကြည့်ရန် ခလုတ်နှိပ်</div>';
+        } else {
+          ledgerMatches.innerHTML = '<div class="empty-note">ဒီနေ့ (' + fmtDate(currentDate) + ') အတွက် ပွဲစဉ် မရှိသေးပါ · ပွဲစဉ် စာမျက်နှာမှာ ထည့်ပါ</div>';
+        }
         return;
       }
       var html = '', lastLeague = null;
@@ -2835,6 +2871,7 @@
       ledgerMatches.innerHTML = html;
     }
     ledgerPerson.addEventListener('change', renderLedger);
+    document.getElementById('ledgerShowAll').addEventListener('click', function(){ setLedgerShowAll(!ledgerShowAll); });
     ledgerMatches.addEventListener('click', function(e){
       var sc = e.target.closest('[data-score]');
       if (sc) { openScoreSheet(sc.dataset.score); return; }
