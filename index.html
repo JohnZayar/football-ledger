@@ -546,7 +546,11 @@
       .sum-row.sum-tap:active{ background:var(--gold-soft); }
       .sum-chev{ color:var(--muted); font-weight:800; margin-left:4px; }
       .pd-hint{ color:var(--muted); font-size:13.5px; text-align:center; margin:8px 0 10px; }
-      #pdList .voucher{ cursor:pointer; }
+      .bd-sep{ border-top:1.5px dashed var(--line); margin:8px 0; }
+      #pdList .pd-leg{ cursor:pointer; padding:7px 2px; border-bottom:1px solid var(--line); }
+      #pdList .pd-leg:last-child{ border-bottom:none; }
+      #pdList .pd-leg:active{ background:var(--gold-soft); }
+      #pdList .pd-leg-time{ color:var(--muted); font-size:12.5px; font-weight:700; }
       .date-pick{ display:flex; align-items:center; gap:8px; margin-bottom:6px; }
       .date-pick label{ font-weight:700; }
       .date-pick select{
@@ -933,7 +937,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.32 · versionCode 43</div>
+        <div class="set-version">v2.33 · versionCode 44</div>
       </section>
     </main>
 
@@ -3606,32 +3610,31 @@
         .sort(function(a, b){ return (a.t - b.t) || (a.i - b.i); })
         .map(function(x){ return x.v; });
     }
+    /* v2.33 — ONE flat day list (Pho Dec 5 23:32 correction): NOT voucher
+       cards. One row per leg, time order (voucher time, then leg order
+       inside the voucher), each row = small muted time + legLine
+       (price chip, team, amount, score, per-leg result). Tapping a row
+       opens that leg's voucher edit sheet (data-vidx, same listener). */
     function openPersonDaySheet(person, iso){
       pdPerson = person; pdIso = iso;
       var list = personDayVouchers(person, iso);
       document.getElementById('pdTitle').textContent = person + ' · တစ်နေ့စာ ဘောက်ချာ';
-      document.getElementById('pdSub').textContent = dateLabel(iso) + ' · ဘောက်ချာ ' + list.length + ' စောင်';
+      var nLegs = 0;
+      list.forEach(function(v){ nLegs += v.legs.length; });
+      document.getElementById('pdSub').textContent = dateLabel(iso) + ' · ကွက် ' + nLegs;
       var html = '';
       if (!list.length){
         html = '<div class="empty-note">ဒီနေ့ ဘောက်ချာ မရှိသေးပါ</div>';
       } else {
-        html = list.map(function(v){
-          var legs = v.legs.map(function(l){ return '<div class="v-leg">' + legLine(l) + '</div>'; }).join('');
-          var res = voucherResult(v);
-          var resHtml = '';
-          if (res !== null){
-            resHtml = '<div class="v-result"><span>' + (res >= 0 ? 'အနိုင်ရငွေ' : 'အရှုံး') + '</span>' +
-                      '<span class="r-value ' + (res >= 0 ? 'win' : 'lose') + '">' + fmt(Math.abs(res)) + ' ကျပ်</span></div>';
-          }
-          var totalIcon = res === null ? '' : (res > 0 ? ' ✅' : (res < 0 ? ' ❌' : ''));
-          return '<article class="voucher" data-vidx="' + vouchers.indexOf(v) + '">' +
-            '<div class="v-head">No. ' + esc(v.no) + ' · ' + esc(v.person) + '</div>' +
-            '<div class="v-meta">အချိန် ' + esc(v.time) + ' · အကွက် ' + v.legs.length + ' · ငွေပေါင်း ' + fmt(voucherTotal(v)) + ' ကျပ်</div>' +
-            legs +
-            '<div class="v-total"><span class="t-label">Total</span><span class="t-value">' + fmt(voucherTotal(v)) + ' ကျပ်' + totalIcon + '</span></div>' +
-            resHtml +
-          '</article>';
-        }).join('');
+        list.forEach(function(v){
+          var vidx = vouchers.indexOf(v);
+          v.legs.forEach(function(l){
+            html += '<div class="pd-leg" data-vidx="' + vidx + '">' +
+              '<div class="pd-leg-time">' + esc(v.time) + '</div>' +
+              '<div class="v-leg">' + legLine(l) + '</div>' +
+            '</div>';
+          });
+        });
       }
       document.getElementById('pdList').innerHTML = html;
       var row = dailySummary(iso), tot = 0;
@@ -3668,6 +3671,7 @@
       document.getElementById('bdLines').innerHTML =
         '<div class="sum-row"><span class="s-name">အနိုင်စုစုပေါင်း</span><span class="s-val"><span class="win">' + sgn(b.grossWins) + '</span> (' + pct + ') <span class="win">' + sgn(b.netWins) + '</span></span></div>' +
         '<div class="sum-row"><span class="s-name">အရှုံးစုစုပေါင်း</span><span class="s-val"><span class="lose">' + sgn(b.grossLosses) + '</span> (' + pct + ') <span class="lose">' + sgn(b.netLosses) + '</span></span></div>' +
+        '<div class="bd-sep"></div>' +
         '<div class="sum-row total"><span class="s-name">အကျန်စုစုပေါင်း</span><span class="s-val"><span class="' + (b.grossNet >= 0 ? 'win' : 'lose') + '">' + sgn(b.grossNet) + '</span> (' + pct + ') <span class="' + (b.netTotal >= 0 ? 'win' : 'lose') + '">' + sgn(b.netTotal) + '</span></span></div>';
       document.getElementById('breakdownOverlay').classList.add('open');
       if (typeof lang === 'string' && lang === 'en') applyI18n();
