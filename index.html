@@ -933,7 +933,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.31 · versionCode 42</div>
+        <div class="set-version">v2.32 · versionCode 43</div>
       </section>
     </main>
 
@@ -1526,7 +1526,7 @@
       'Tico':'Atletico Madrid', 'တီကို':'Atletico Madrid',
       'အက်သလက်တီကိုမက်ထရစ်':'Atletico Madrid', 'အောဘတ်':'Augsburg',
       'အောဘက်':'Augsburg', 'အော့ဘတ်':'Augsburg',
-      'အော့ဘက်':'Augsburg', 'Barc':'Barcelona',
+      'အော့ဘက်':'Augsburg', 'Barc':'Barcelona', 'Barca':'Barcelona',
       'ဘာကာ':'Barcelona', 'လေဗာကူဆင်':'Bayer Leverkusen',
       'Bayern':'Bayern Munich', 'ဘိုင်ယန်မြူးနစ်':'Bayern Munich',
       'ဘင်ဖီကာ':'Benfica', 'မိုချန်':'Borussia M\'gladbach',
@@ -1600,7 +1600,7 @@
       'လီဗာ':'Liverpool', 'လီဗာပူး':'Liverpool',
       'လီဗာဗူး':'Liverpool', 'လီဗူး':'Liverpool',
       'FSV Mainz 05':'Mainz', 'Man City':'Manchester City',
-      'Mancity':'Manchester City', 'မန်ချက်စတာစီးတီး':'Manchester City',
+      'Mancity':'Manchester City', 'Mcity':'Manchester City', 'မန်ချက်စတာစီးတီး':'Manchester City',
       'Man Utd':'Manchester United', 'Napoli':'Napoli',
       'နာပို':'Napoli', 'New':'Newcastle United',
       'Newcastle':'Newcastle United', 'new':'Newcastle United',
@@ -2050,8 +2050,8 @@
        same amount on both legs. The team name identifies the FIXTURE; the
        keyword determines the side. NOT a single goal leg. Longest-first, so
        'အပေါ်စုံ' is tried before 'ပေါ်စုံ' (else the leading အ is left over). */
-    var OU_BOTH_OVER_KW = ['စုံအပေါ်','အပေါ်စုံ','စုံပေါ်','ပေါ်စုံ'].sort(function(a,b){ return b.length - a.length; });
-    var OU_BOTH_UNDER_KW = ['စုံအောက်','အောက်စုံ'].sort(function(a,b){ return b.length - a.length; });
+    var OU_BOTH_OVER_KW = ['စုံအပေါ်','အပေါ်စုံ','စုံပေါ်','ပေါ်စုံ','ဇုံအပေါ်','ဇုံပေါ်'].sort(function(a,b){ return b.length - a.length; });
+    var OU_BOTH_UNDER_KW = ['စုံအောက်','အောက်စုံ','ဇုံအောက်'].sort(function(a,b){ return b.length - a.length; });
     /* v2.30 — Board line normaliser (Pho Dec 5): '.' ',' '-' '/' '=' ':'
        '_' '~' '(' ')' '{' '}' are token separators (v2.23: only '.' ','
        '(' ')'). A '.' between two digits is a decimal point (short-mode
@@ -2076,13 +2076,13 @@
       s = s.replace(/\u0001/g, '.').replace(/\u0002/g, '-').replace(/\u0003/g, '=').replace(/\u0004/g, '+').replace(/\u0005/g, '-');
       return s.replace(/\s+/g, ' ').trim();
     }
-    /* v2.23 — Myanmar amount units: digits + သိန်း (×100,000) / သောင်း
+    /* v2.23 — Myanmar amount units: digits + သိန်း/သိန် (×100,000) / သောင်း
        (×10,000). Absolute units — NOT scaled by the Board ×100 toggle.
        A bare unit with no digits has no amount (stays red). */
     function extractBoardAmount(s){
-      var um = s.match(/(\d+(?:\.\d+)?)\s*(သိန်း|သောင်း)\s*$/);
+      var um = s.match(/(\d+(?:\.\d+)?)\s*(သိန်း|သိန်|သောင်း)\s*$/);
       if (um){
-        var mult = um[2] === 'သိန်း' ? 100000 : 10000;
+        var mult = (um[2] === 'သိန်း' || um[2] === 'သိန်') ? 100000 : 10000;
         return { amount: Math.round(parseFloat(um[1]) * mult), rest: s.slice(0, s.length - um[0].length).trim() };
       }
       var amtM = s.match(boardEntryX100() ? /(\d+(?:\.\d+)?)\s*$/ : /(\d+)\s*$/);
