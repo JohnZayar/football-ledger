@@ -334,6 +334,11 @@
       .g-amtH{ grid-column:1; grid-row:3; border-top:1px solid var(--line); }
       .g-amtA{ grid-column:2; grid-row:3; border-top:1px solid var(--line); border-left:1px solid var(--line); }
       .g-ouB{ grid-column:3; grid-row:3; border-top:1px solid var(--line); border-left:1px solid var(--line); }
+      /* v2.25 — အသားတင် တန်း (Pho Dec 5, ပုံအတိုင်း): ပွဲတစ်ပွဲစီရဲ့ အောက်
+         (grid row 4, အကွက် အပြည့်) — ဘော်ဒီ အသားတင် ဘယ်, ဂိုးပေါင်း
+         အသားတင် ညာ, နှစ်ခုလုံး စိမ်းစို (အသားတင် 0 ဖြစ်တဲ့ အပိုင်း မပြ,
+         နှစ်ခုလုံး 0 ဆို တန်းလုံး မပြ). */
+      .m-net{ grid-column:1 / 4; grid-row:4; display:flex; justify-content:space-between; align-items:center; gap:8px; border-top:1px solid var(--line); color:var(--green-bright); font-weight:800; font-size:14px; font-variant-numeric:tabular-nums; white-space:nowrap; }
       .c-team{ display:flex; flex-direction:column; justify-content:center; gap:1px; }
       .t-name{ font-weight:700; font-size:14px; line-height:1.3; }
       .body-price{
@@ -885,7 +890,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.24 · versionCode 35</div>
+        <div class="set-version">v2.25 · versionCode 36</div>
       </section>
     </main>
 
@@ -2283,6 +2288,24 @@
         var homePrice = mt.bodySide === 'home' ? '<span class="price-line">' + priceBtn + '</span>' : '';
         var awayPrice = mt.bodySide === 'away' ? '<span class="price-line">' + priceBtn + '</span>' : '';
         var ouTop = '<span class="ou-gold"><button class="ou-chip" data-step="ou" data-mid="' + mt.id + '"><span class="arr">↑</span>' + esc(mt.ou) + '</button><span class="ou-lab">ဂိုးအပေါ်</span></span>';
+        /* v2.25 — အသားတင် တန်း (Pho Dec 5, ပုံအတိုင်း): ဘော်ဒီ/ဂိုးပေါင်း
+           ဟိုဘက် ဒီဘက် ခြေပြီး ကျန်ငွေ — ပိုများတဲ့ ဘက်ပဲ ပြတယ်. ဘော်ဒီ:
+           ပိုများတဲ့ အသင်း အတို + အသားတင် (ဥပမာ Che 5880 = Chelsea
+           6,000 − Liverpool 120). ဂိုးပေါင်း: 'G' + ↑ (အပေါ် ပို) / ↓
+           (အောက် ပို) + အသားတင် (ဥပမာ G ↑ 1810 = အပေါ် 3,900 − အောက်
+           2,090). အသားတင် 0 ဖြစ်တဲ့ အပိုင်း မပြ; နှစ်ခုလုံး 0 ဆို
+           တန်းလုံး မပြ. အသင်း က teamShort ရဲ့ ပထမ ၃ လုံး (teamShort
+           'Chelsea' က 'Chelsea' အပြည့် ပြန်လို့ ပုံ 'Che' နဲ့ မကိုက် —
+           ကတ် အမည် မထိဘူး, တန်း အတွက်ပဲ အတို ယူတာ). ကိန်းဂဏန်း က
+           ကော်မာ မပါ plain integer (fmt() က '5,880' ဖြစ်လို့ ပုံ '5880'
+           နဲ့ မကိုက်). ပမာဏ က ကတ် အတိုင်း (person filter ရှိရင် pMap,
+           မဟုတ်ရင် matchNets) မို့ filter အတိုင်း လိုက်တယ်; အကန် sign
+           က matchNets ထဲမှာ ပါ ပြီးသား. */
+        var netBodyTeam = amtH > amtA ? mt.home : mt.away;
+        var netBodyAbbr = teamShort(netBodyTeam).replace(/[^A-Za-z]/g, '').slice(0, 3);
+        var netBodyTxt = bodyNet > 0 ? esc(netBodyAbbr) + ' ' + Math.round(bodyNet) : '';
+        var netOuTxt = ouNet > 0 ? 'G ' + (ouOver > ouUnder ? '↑' : '↓') + ' ' + Math.round(ouNet) : '';
+        var netStrip = (netBodyTxt || netOuTxt) ? '<div class="m-net"><span>' + netBodyTxt + '</span><span>' + netOuTxt + '</span></div>' : '';
         html +=
         '<div class="match">' +
           '<div class="m-head"><span class="mh-time">' + esc(mt.time) + '</span>' +
@@ -2297,6 +2320,7 @@
           '<span class="c-ou g-ouB"><button class="ou-chip" data-step="ou" data-mid="' + mt.id + '"><span class="arr">↓</span>' + esc(flipSign(mt.ou)) + '</button>' +
             '<span class="m-amtline"><span class="ou-arr">↓</span><span class="m-amt' + (redUnder ? ' over' : '') + (ouUnder === 0 ? ' zero' : '') + '">' + fmt(ouUnder) + '</span></span>' +
           '</span>' +
+          netStrip +
         '</div>';
       });
       if (lastLeague !== null) html += '</div>';
