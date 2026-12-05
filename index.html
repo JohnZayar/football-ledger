@@ -885,7 +885,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.20 · versionCode 31</div>
+        <div class="set-version">v2.21 · versionCode 32</div>
       </section>
     </main>
 
@@ -1649,6 +1649,15 @@
       if (m) return { goals: m[1] ? parseInt(m[1],10) : 0, price: (m[2]==='-'?-1:1) * parseInt(m[3],10) };
       var m2 = String(s).match(/^=([+-]?)(\d+)$/);
       if (m2) return { goals:0, price:(m2[1]==='-'?-1:1) * parseInt(m2[2],10) };
+      /* v2.21 — bare-sign price (Pho Dec 5): prar number မပါတဲ့ စျေး = boundary မှာ
+         FULL stake။ "N+" = ပြား +100 (အပြည့်နိုင်), "N-" = −100 (အပြည့်ရှုံး),
+         "N=" = 0 (တွန်း); "=+"/"=-"/"=" လည်း main 0 မှာ အတူတူ။ */
+      var m3 = String(s).match(/^(?:(\d+))?([+\-=])$/);
+      if (m3) return { goals: m3[1] ? parseInt(m3[1],10) : 0, price: m3[2] === '=' ? 0 : (m3[2]==='-' ? -100 : 100) };
+      /* "=+"/"=-": the leading "=" is the draw line (main 0), the sign after
+         it is the prar — m3 cannot match these (it eats "=" as the sign). */
+      var m4 = String(s).match(/^=([+-])$/);
+      if (m4) return { goals:0, price: m4[1]==='-' ? -100 : 100 };
       return { goals:0, price:0 };
     }
     /* ================= စာရင်းချ စည်းမျဉ်း (ဆရာ သင်ပေးတာ — Pho အတည်ပြု) =================
@@ -1798,8 +1807,8 @@
       var amount = boardEntryX100() ? Math.round(parseFloat(amtM[1]) * 100) : parseInt(amtM[1], 10);
       var rest = s.slice(0, s.length - amtM[1].length).trim();
       var price = null;
-      var pm = rest.match(/^(=-?\d+|[+-]?\d+(?:[+-]\d+)?)\s+(.+)$/);
-      if (pm && /[0-9]/.test(pm[1])) { price = pm[1]; rest = pm[2].trim(); }
+      var pm = rest.match(/^(=[+-]?\d+|=[+-]|=|[+-]?\d+(?:[+-]\d+)?|\d+[+\-=])\s+(.+)$/);
+      if (pm) { price = pm[1]; rest = pm[2].trim(); }
       var market = 'body', pick = null;
       var stripped = stripOuKw(rest, OU_OVER_KW);
       if (stripped !== null) { market='ou'; pick='over'; rest = stripped; }
@@ -1833,8 +1842,19 @@
       /* ပွဲစဉ် စစ် — ရွေးထားတဲ့ နေ့မှာ ဒီအသင်းရဲ့ ပွဲစဉ် ရှိမှ အစိမ်း (မှန်)။
          ပွဲစဉ် မဖွင့်ရသေး / ဒီနေ့ မရှိတဲ့ ပွဲဆို အမည် သိသိကြီးနဲ့လည်း အနီ — Save မရ
          (အမည် မသိတာနဲ့ အတူတူ) */
-      var hasFixture = !!teamEn && !!matchForTeam(teamEn);
-      return { valid: !!(teamEn && amount > 0 && hasFixture), amount: amount, price: price, teamEn: teamEn, teamRaw: rest, market: market, pick: pick, bodyAmount: bodyAmount };
+      var mt = teamEn ? matchForTeam(teamEn) : null;
+      var hasFixture = !!mt;
+      /* v2.21 — စျေး မထွက်သေးတဲ့ ပွဲ (Pho Dec 5, "စျေးထွက်မှထည့်မယ်"): ပွဲစဉ် ရှိပေမယ့်
+         စျေး ဗလာ ဆို အနီ — စျေး မပါတဲ့ ထိုးကွက် မသိမ်းရအောင်။ body စာကြောင်း = body စျေး
+         (ရိုက်ထားတဲ့ စျေး ရှိရင် အဲ့ဒါ)၊ ဂိုး စာကြောင်း = ou စျေး၊ ပေါင်းစာကြောင်း = နှစ်ခုလုံး။
+         ပွဲစဉ် ပြင်ပြီး စျေး ထည့်လိုက်ရင် ဒီစာကြောင်းတွေ အစိမ်း ဖြစ်လာတယ်။ */
+      var hasPrice = false;
+      if (mt){
+        if (bodyAmount) hasPrice = !!(price || mt.bodyPrice) && !!mt.ou;
+        else if (market === 'ou') hasPrice = !!(price || mt.ou);
+        else hasPrice = !!(price || mt.bodyPrice);
+      }
+      return { valid: !!(teamEn && amount > 0 && hasFixture && hasPrice), amount: amount, price: price, teamEn: teamEn, teamRaw: rest, market: market, pick: pick, bodyAmount: bodyAmount };
     }
     function boardLines(){
       var raws = boardInput.value.split('\n');
@@ -3051,7 +3071,7 @@
       var p = e.target.closest('[data-step]'); if (p) openPriceSheet(p.dataset.mid, p.dataset.step);
     });
     document.getElementById('fixtureClose').addEventListener('click', closeFixtureSheet);
-    function validPrice(s){ return /^(=-?\d+|\d*[+-]\d+)$/.test(s); }
+    function validPrice(s){ return /^(?:=[+-]?\d+|=[+-]|=|\d*[+-]\d+|\d+[+-]|\d+=)$/.test(s); }
     document.getElementById('fixtureSave').addEventListener('click', function(){
       if (!fixtureCtx) return;
       var leagueSel = document.getElementById('fLeague').value;
@@ -3087,8 +3107,8 @@
       var ou = toLat(document.getElementById('fOu').value).replace(/\s/g, '');
       if (!home || !away){ toast('အသင်း နာမည် နှစ်ခုလုံး ထည့်ပါ'); return; }
       if (home.toLowerCase() === away.toLowerCase()){ toast('အသင်း နှစ်ခု မတူရပါ'); return; }
-      if (!validPrice(body)){ toast('ဘောဒီ စျေး ပုံစံ မမှန်ပါ · ဥပမာ 1+35'); return; }
-      if (!validPrice(ou)){ toast('ဂိုးပေါင်း စျေး ပုံစံ မမှန်ပါ · ဥပမာ 3-55'); return; }
+      if (body && !validPrice(body)){ toast('ဘောဒီ စျေး ပုံစံ မမှန်ပါ · ဥပမာ 1+35'); return; }
+      if (ou && !validPrice(ou)){ toast('ဂိုးပေါင်း စျေး ပုံစံ မမှန်ပါ · ဥပမာ 3-55'); return; }
       var dup = null;
       matches.forEach(function(m){ if (m.id !== fixtureCtx.id && m.date === currentDate && m.home === home && m.away === away) dup = m; });
       if (dup){ toast('ဒီပွဲစဉ် ရှိပြီးသား'); return; }
