@@ -885,7 +885,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.23 · versionCode 34</div>
+        <div class="set-version">v2.24 · versionCode 35</div>
       </section>
     </main>
 
@@ -1742,6 +1742,18 @@
       var entered = personCommPct(person);
       if (raw > 0) return raw * (1 - (5 - entered) / 100); /* နိုင် → ကျန်% နှုတ် */
       return raw * (1 - entered / 100);                    /* ရှုံး → ပေး% ပြန်ပေး */
+    }
+    /* v2.24 — အကန် P/L (Pho Dec 5, သင်ပေး + 👍 အတည်ပြု): ထိုးသား ကော်မရှင်
+       စည်းမျဉ်း အတိုင်းပဲ၊ ကိုယ် (Pho) ရဲ့ အနိုင်/အရှုံး ပေါ်မှာ တွက်တယ်
+       (အကန်ဒိုင် ဘက်ကနေ လှန်ပြီး). % က အဲ့ အကန်ဒိုင် People record ထဲက
+       entered% အတိုင်း (ထိုးသားနဲ့ အတူ). အကန်ဒိုင် နိုင် (raw > 0) → ကိုယ်
+       ရှုံး → ပေး% ပြန်ပေး: -raw × (1 - entered%). အကန်ဒိုင် ရှုံး (raw < 0)
+       → ကိုယ် နိုင် → ကျန်% (5 - entered) နှုတ်: -raw × (1 - kept%).
+       ဥပမာ entered 1.5%: အကန် 10,000 နိုင် → ကိုယ် -9,850; အကန် 10,000
+       ရှုံး → ကိုယ် +9,650. = applyComm(person, -raw) — ကိုယ့်ဘက် raw ကို
+       လှန်ပြီး ထိုးသား applyComm အတိုင်း တွက်တာ. */
+    function applyHedgeComm(person, raw){
+      return applyComm(person, -raw);
     }
     function roundKyat(n){ return (n < 0 ? -1 : 1) * Math.round(Math.abs(n)); }
     function voucherResult(v){
@@ -2893,7 +2905,11 @@
        = အတန်းတွေ ပေါင်းလဒ်၏ ပြောင်းပြန် (-sum): + စိမ်း = ကိုယ် ရ၊
        - အနီ = ကိုယ် ရှုံး. ထိုးသားစာရင်း / ဒိုင်စာရင်း နှစ်ခုလုံး စည်းမျဉ်း အတူတူ —
        view ခွဲထားတာက အကန်က ထိုးသားနဲ့ အတူထားမရ / အတူတွက်မရ လို့ပဲ
-       (လော်ပန် နိုင်ရင် ကိုယ်ရှုံး, ရှုံးရင် ကိုယ်ရ)။ settle ဂဏန်း မထိဘူး. */
+       (လော်ပန် နိုင်ရင် ကိုယ်ရှုံး, ရှုံးရင် ကိုယ်ရ)။ settle ဂဏန်း မထိဘူး.
+       v2.24 — Total က phoDailyTotal() က တွက်တယ်: ထိုးသား view မှာ -sum(rows)
+       နဲ့ တန်ဖိုး အတူတူ, အကန်/All မှာ ကိုယ့်ဘက် ကော်မရှင် (applyHedgeComm)
+       နဲ့ ပြင်ပြီး တန်ဖိုး — အကန်ဒိုင်ရဲ့ ကော်မရှင် က ကိုယ့်ဘက် ကော်မရှင် နဲ့
+       မတူလို့ (အတန်း +9,650 ဖြစ်ရင် ကိုယ် -9,850, မဟုတ် -9,650). */
     function sumViewRows(iso){
       var all = dailySummary(iso), rows = [];
       if (sumView === 'all'){
@@ -2912,6 +2928,31 @@
         rows.push([all[i][0], all[i][1]]);
       }
       return rows;
+    }
+    /* v2.24 — ကိုယ် (Pho) ရဲ့ Daily Total, ကော်မရှင် ပါ (Pho Dec 5):
+       renderDaily Total နဲ့ renderWeekly နေ့အတန်း က ဒါကို သုံးတယ်.
+       ထိုးသား ကွက်: -applyComm(ထိုးသား, raw) — အတန်း ပေါင်းလဒ်ရဲ့ ပြောင်းပြန်
+       နဲ့ တန်ဖိုး အတူတူ (roundKyat က odd မို့ -roundKyat(x) = roundKyat(-x)),
+       ထိုးသား Total မပြောင်း. အကန် ကွက်: applyHedgeComm(အကန်ဒိုင်, raw) —
+       အတန်း ပေါင်းလဒ်ရဲ့ ပြောင်းပြန် နဲ့ မတူ: အကန်ဒိုင်ရဲ့ ကော်မရှင် (နိုင်ရင်
+       ကျန်% နှုတ်) က ကိုယ့်ဘက် ကော်မရှင် (ရှုံးရင် ပေး% ပြန်ပေး) နဲ့ မတူလို့.
+       ဥပမာ အကန် 10,000 နိုင် (1.5%): အတန်း +9,650, ကိုယ် -9,850 (မဟုတ်
+       -9,650). view အတိုင်း စစ်တယ် (bettor/hedge/all) — All မှာ နှစ်ဘက်
+       ပေါင်းတယ်. settle မဖြစ်သေးတဲ့ ကွက် (null) ကို ကျော်တယ်. */
+    function phoDailyTotal(iso){
+      var t = 0;
+      vouchers.forEach(function(v){
+        if ((v.date || DEFAULT_DATE) !== iso) return;
+        var isH = isHedgePerson(v.person);
+        if (sumView === 'bettor' && isH) return;
+        if (sumView === 'hedge' && !isH) return;
+        for (var i=0;i<v.legs.length;i++){
+          var r = settleLeg(v.legs[i]);
+          if (r === null) continue;
+          t += roundKyat(isH ? applyHedgeComm(v.person, r) : -applyComm(v.person, r));
+        }
+      });
+      return t;
     }
     /* v2.18 — အချုပ် view dropdown (Pho Dec 4 14:56, DROPDOWNနဲ့): ခလုတ် တစ်ခုတည်း —
        label က လက်ရှိ view နာမည် (ထိုးသားစာရင်း / ဒိုင်စာရင်း); menu option မှာ လက်ရှိ
@@ -2940,7 +2981,7 @@
     function renderDaily(){
       var key = document.getElementById('dailyDate').value;
       var rows = sumViewRows(key);
-      var total = -rows.reduce(function(s,r){ return s + r[1]; }, 0);
+      var total = phoDailyTotal(key); /* v2.24 — ကိုယ့် Total (ကော်မရှင် ပါ); ထိုးသား view မှာ -sum(rows) နဲ့ တန်ဖိုး အတူတူ, အကန်/All မှာ ပြင်ပြီး တန်ဖိုး */
       var html = rows.map(function(r){
         return '<div class="sum-row"><span class="s-name">' + esc(r[0]) + '</span><span class="s-val">' + signedHtml(r[1]) + '</span></div>';
       }).join('');
@@ -3021,12 +3062,13 @@
           html += '<div class="sum-row"><span class="s-name">' + label + '</span><span class="s-val" style="color:var(--muted)">—</span></div>';
           continue;
         }
-        var t = rows.reduce(function(s,r){ return s + r[1]; }, 0);
         /* v2.19 — တပတ်စာ အတန်း = ကိုယ့် Daily Total (Pho Dec 4 15:14, "A ကမှန်တယ်"):
-           တပတ်စာ အချုပ်က Daily Total တွေ ပေါင်းထားတာပဲ — နေ့အတန်း = -t
-           (ကိုယ် ရရင် + စိမ်း, ကိုယ် ရှုံးရင် - အနီ). Weekly Total = နေ့အတန်း
-           ပေါင်းလဒ် အတိုင်း (တန်ဖိုး မပြောင်းဘူး). Daily မထိဘူး. */
-        var d = -t;
+           တပတ်စာ အချုပ်က Daily Total တွေ ပေါင်းထားတာပဲ (ကိုယ် ရရင် + စိမ်း,
+           ကိုယ် ရှုံးရင် - အနီ). Weekly Total = နေ့အတန်း ပေါင်းလဒ် အတိုင်း
+           (တန်ဖိုး မပြောင်းဘူး). Daily မထိဘူး.
+           v2.24 — နေ့အတန်း = phoDailyTotal(iso): ထိုးသား view မှာ -t နဲ့
+           တန်ဖိုး အတူတူ, အကန်/All မှာ ကိုယ့်ဘက် ကော်မရှင် နဲ့ ပြင်ပြီး တန်ဖိုး. */
+        var d = phoDailyTotal(iso);
         total += d;
         html += '<div class="sum-row"><span class="s-name">' + label + '</span><span class="s-val">' + signedHtml(d) + '</span></div>';
       }
