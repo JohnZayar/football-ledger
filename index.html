@@ -890,7 +890,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.25 · versionCode 36</div>
+        <div class="set-version">v2.26 · versionCode 37</div>
       </section>
     </main>
 
@@ -2297,14 +2297,17 @@
            တန်းလုံး မပြ. အသင်း က teamShort ရဲ့ ပထမ ၃ လုံး (teamShort
            'Chelsea' က 'Chelsea' အပြည့် ပြန်လို့ ပုံ 'Che' နဲ့ မကိုက် —
            ကတ် အမည် မထိဘူး, တန်း အတွက်ပဲ အတို ယူတာ). ကိန်းဂဏန်း က
-           ကော်မာ မပါ plain integer (fmt() က '5,880' ဖြစ်လို့ ပုံ '5880'
-           နဲ့ မကိုက်). ပမာဏ က ကတ် အတိုင်း (person filter ရှိရင် pMap,
+           ကော်မာ မပါ plain (fmt() က '5,880' ဖြစ်လို့ ပုံ '5880'
+           နဲ့ မကိုက်) — v2.26: plainAmt() နဲ့ ပြတယ် (shortAmt ? shortStr
+           : String(Math.round)) မို့ ဆက်တင် အတို/အရှည် အတိုင်း လိုက်တယ်
+           (အတို ON -> 'Che 5880', OFF -> 'Che 588000'; ကတ် အတိုင်းပဲ).
+           ပမာဏ က ကတ် အတိုင်း (person filter ရှိရင် pMap,
            မဟုတ်ရင် matchNets) မို့ filter အတိုင်း လိုက်တယ်; အကန် sign
            က matchNets ထဲမှာ ပါ ပြီးသား. */
         var netBodyTeam = amtH > amtA ? mt.home : mt.away;
         var netBodyAbbr = teamShort(netBodyTeam).replace(/[^A-Za-z]/g, '').slice(0, 3);
-        var netBodyTxt = bodyNet > 0 ? esc(netBodyAbbr) + ' ' + Math.round(bodyNet) : '';
-        var netOuTxt = ouNet > 0 ? 'G ' + (ouOver > ouUnder ? '↑' : '↓') + ' ' + Math.round(ouNet) : '';
+        var netBodyTxt = bodyNet > 0 ? esc(netBodyAbbr) + ' ' + plainAmt(bodyNet) : '';
+        var netOuTxt = ouNet > 0 ? 'G ' + (ouOver > ouUnder ? '↑' : '↓') + ' ' + plainAmt(ouNet) : '';
         var netStrip = (netBodyTxt || netOuTxt) ? '<div class="m-net"><span>' + netBodyTxt + '</span><span>' + netOuTxt + '</span></div>' : '';
         html +=
         '<div class="match">' +
