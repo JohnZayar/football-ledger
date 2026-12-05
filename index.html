@@ -443,7 +443,10 @@
         -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
       }
       .voucher:active{ background:var(--gold-soft); }
-      #vSheetLegs{ margin-bottom:12px; }
+      /* v2.36 — ဘောက်ချာ sheet scroll (Pho Dec 6 00:37: "ဘောက်ချာ ကပ်နေတာ မပါဘူးလား"):
+         စာရင်းရှည်ရင် sheet အပြင်မထွက်အောင် — ပုံစံ = v2.34 person-day scroll အတိုင်း */
+      #voucherOverlay .sheet{ max-height:92dvh; display:flex; flex-direction:column; }
+      #vSheetLegs{ margin-bottom:12px; flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
       /* ဘောက်ချာ sheet ထဲက တစ်ကြောင်းချင်း ဖျက် ခလုတ် — ကြီးကြီး ရှင်းရှင်း၊ ဖုန်းမှာ နှိပ်ရ လွယ် */
       .v-sheet-leg{ display:flex; align-items:center; gap:8px; }
       .v-sheet-leg .v-leg{ flex:1; min-width:0; }
@@ -942,7 +945,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.35 · versionCode 46</div>
+        <div class="set-version">v2.36 · versionCode 47</div>
       </section>
     </main>
 
