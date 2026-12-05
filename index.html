@@ -551,6 +551,9 @@
       #pdList .pd-leg:last-child{ border-bottom:none; }
       #pdList .pd-leg:active{ background:var(--gold-soft); }
       #pdList .pd-leg-time{ color:var(--muted); font-size:12.5px; font-weight:700; }
+      /* v2.34 — တစ်နေ့စာ sheet ပဲ scroll ရ (Pho Dec 5 23:48: စာရင်း အပြည့် မပေါ်/ဆွဲချမရ/ကပ်နေတယ်): sheet က viewport ထက် မကျော်, #pdList ပဲ scroll; AllTotal + hint + ပိတ်မည် အောက်မှာ အမြဲ မြင် */
+      #personDayOverlay .sheet{ max-height:92dvh; display:flex; flex-direction:column; }
+      #pdList{ flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
       .date-pick{ display:flex; align-items:center; gap:8px; margin-bottom:6px; }
       .date-pick label{ font-weight:700; }
       .date-pick select{
@@ -937,7 +940,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.33 · versionCode 44</div>
+        <div class="set-version">v2.34 · versionCode 45</div>
       </section>
     </main>
 
