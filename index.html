@@ -890,7 +890,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.26 · versionCode 37</div>
+        <div class="set-version">v2.27 · versionCode 38</div>
       </section>
     </main>
 
@@ -1830,18 +1830,36 @@
     /* ဂိုး Over/Under နောက်ဆက် စကားလုံးတွေ — အရှည်ဆုံး အရင် စစ်တယ် (တိုတဲ့ နောက်ဆက်က
        ရှည်တဲ့ နောက်ဆက်ရဲ့ အစိတ်အပိုင်းကို လုမသွားအောင်)။ လက်တင် စာလုံးတွေကို
        အကြီး/အသေး မခွဲဘဲ စစ်တယ် (Goldover / GoldOver / GOLDOVER အကုန် တူတူပဲ) */
-    var OU_OVER_KW = ['ဂိုးပေါင်းအပေါ်','ဂိုးအပေါ်','ဂိုးပေါ်','Goldover','ဂိုးOver','Gအပေါ်','Gပေါ်','GoldP','GP']
+    var OU_OVER_KW = ['ဂိုးပေါင်းအပေါ်','ဂိုးအပေါ်','ဂိုးပေါ်','Goldover','ဂိုးOver','Gအပေါ်','Gပေါ်','GoldP','GP','goldup','goup','gup','go+','g+','gold+','gp']
       .sort(function(a,b){ return b.length - a.length; });
-    var OU_UNDER_KW = ['ဂိုးပေါင်းအောက်','ဂိုးအောက်','Goldunder','ဂိုးunder','Gအောက်','Gunder','GoldA','GA']
+    var OU_UNDER_KW = ['ဂိုးပေါင်းအောက်','ဂိုးအောက်','Goldunder','ဂိုးunder','Gအောက်','Gunder','GoldA','GA','golddown','godown','gounder','go-','g-','gold-']
       .sort(function(a,b){ return b.length - a.length; });
     /* v2.23 — new goal keywords (Pho Dec 5, "ဘာဖြစ်ဖြစ်ရအောင်လုပ်ပေးပါ"):
        OVER += 'go up', 'over'; UNDER += 'gdown', 'under' (Latin,
        case-insensitive). These are PLAIN WORDS, so they are matched on a
        word boundary (stripKwWord) — a team name ending in the word
        (Hannover) must NOT be eaten. The BOTH keywords below are NOT single
-       goal legs — do NOT add them to these lists. */
-    var OU_OVER_WORD = ['go up','over'];
-    var OU_UNDER_WORD = ['gdown','under'];
+       goal legs — do NOT add them to these lists.
+       v2.27 — Pho's list (Dec 5, screenshots 14:56 + 16:00): more spellings.
+       Single-token forms go in the KW lists (suffix strip, no boundary):
+       OVER 'goldup','goup','gup','go+','g+','gold+','gp' (gp duplicates GP,
+       kept for safety); UNDER 'golddown','godown','gounder','go-','g-',
+       'gold-'. The '+/-' forms are KEYWORDS, not prices: 'G-2500' parses
+       as 'g-' + amount 2500 (the amount is peeled first, so the '-' never
+       reaches it). Spaced forms go in the WORD lists (boundary strip),
+       LONGEST-FIRST (sort added in v2.27 — 'gold over'/'g over' MUST be
+       tried before 'over', else 'over' eats the tail and leaves 'gold'/'g'):
+       OVER 'gold over','gold up','g over','g up','g p'; UNDER 'gold under',
+       'g under'. Bare 'ပေါ်' sits in OU_OVER_WORD (NOT the KW list): the
+       KW list would eat the tail of 'ဗန်စပေါ်'/'ဘူဆာစပေါ်' (Vanspor/
+       Bursaspor body lines) — the word boundary protects them, while
+       'Chelsea ပေါ်' and a bare 'ပေါ်' goal-only line still strip. The
+       BOTH keywords are still checked FIRST (stripBothKw), so 'ပေါ်' can
+       never swallow 'စုံပေါ်'/'အပေါ်စုံ'. */
+    var OU_OVER_WORD = ['gold over','gold up','g over','go up','g up','over','ပေါ်','g p']
+      .sort(function(a,b){ return b.length - a.length; });
+    var OU_UNDER_WORD = ['gold under','g under','gdown','under']
+      .sort(function(a,b){ return b.length - a.length; });
     /* v2.23 — BOTH keywords (Pho Dec 5, corrected twice): 'စုံပေါ်'/'ပေါ်စုံ'
        (and the အ-forms 'စုံအပေါ်'/'အပေါ်စုံ' — Pho's own 'မန်ယူအပေါ်စုံ')
        = body on the GIVING team of that fixture + goal-OVER; 'စုံအောက်'/
