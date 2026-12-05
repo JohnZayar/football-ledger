@@ -554,6 +554,8 @@
       /* v2.34 — တစ်နေ့စာ sheet ပဲ scroll ရ (Pho Dec 5 23:48: စာရင်း အပြည့် မပေါ်/ဆွဲချမရ/ကပ်နေတယ်): sheet က viewport ထက် မကျော်, #pdList ပဲ scroll; AllTotal + hint + ပိတ်မည် အောက်မှာ အမြဲ မြင် */
       #personDayOverlay .sheet{ max-height:92dvh; display:flex; flex-direction:column; }
       #pdList{ flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+      /* v2.35 — စာကြောင်း ပြင် sheet (Pho Dec 6 00:03: ဖိပြင်): ဖတ်ရန်သာ စာကြောင်း ခေါင်းစီး */
+      #leHead{ margin:2px 0 14px; }
       .date-pick{ display:flex; align-items:center; gap:8px; margin-bottom:6px; }
       .date-pick label{ font-weight:700; }
       .date-pick select{
@@ -940,7 +942,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.34 · versionCode 45</div>
+        <div class="set-version">v2.35 · versionCode 46</div>
       </section>
     </main>
 
@@ -1218,6 +1220,42 @@
         <div id="bdLines"></div>
         <div class="sheet-actions">
           <button class="close" id="bdClose">ပိတ်မည်</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======= တစ်နေ့စာ စာကြောင်း ပြင် (v2.35) ======= -->
+    <div class="overlay" id="legEditOverlay" role="dialog" aria-modal="true" aria-label="စာကြောင်း ပြင်">
+      <div class="sheet">
+        <h3>စာကြောင်း ပြင်</h3>
+        <div class="sheet-sub" id="leSub"></div>
+        <div id="leHead"></div>
+        <div class="field">
+          <label for="lePrice">စျေး</label>
+          <input id="lePrice" type="text" autocomplete="off" />
+          <div class="fx-price-step">
+            <span class="fx-step-group">
+              <button class="fx-step-btn" type="button" data-fxstep="lePrice:main:-1" aria-label="မိန်း လျှော့">−</button>
+              <span class="fx-step-val" id="lePriceMainVal">1</span>
+              <button class="fx-step-btn" type="button" data-fxstep="lePrice:main:1" aria-label="မိန်း တိုး">+</button>
+              <span class="fx-step-cap">မိန်း</span>
+            </span>
+            <button class="fx-step-btn fx-sign-btn" type="button" data-fxstep="lePrice:sign:0" id="lePriceSignBtn" aria-label="လက္ခဏာ ပြောင်း">+</button>
+            <span class="fx-step-group">
+              <button class="fx-step-btn" type="button" data-fxstep="lePrice:prar:-1" aria-label="ပြား လျှော့">−</button>
+              <span class="fx-step-val" id="lePricePrarVal">35</span>
+              <button class="fx-step-btn" type="button" data-fxstep="lePrice:prar:1" aria-label="ပြား တိုး">+</button>
+              <span class="fx-step-cap">ပြား</span>
+            </span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="leAmount">ငွေ ပမာဏ</label>
+          <input id="leAmount" type="number" inputmode="numeric" autocomplete="off" />
+        </div>
+        <div class="sheet-actions">
+          <button class="close" id="leCancel">ပိတ်မည်</button>
+          <button class="done" id="leSave">သိမ်းမည်</button>
         </div>
       </div>
     </div>
@@ -3049,11 +3087,60 @@
       openBreakdownSheet(p, d);
     });
     document.getElementById('pdList').addEventListener('click', function(e){
+      if (pdLpFired) return; /* ကြာကြာ ဖိပြီးသား — ဘောက်ချာ sheet မဖွင့်နဲ့ (v2.35) */
       var el = e.target.closest('[data-vidx]'); if (!el) return;
       var idx = parseInt(el.dataset.vidx, 10);
       if (isNaN(idx)) return;
       closePersonDaySheet();
       openVoucherSheet(idx);
+    });
+    /* v2.35 — တစ်နေ့စာ စာကြောင်း ကြာကြာ ဖိ (long-press) → စာကြောင်း ပြင် sheet
+       (Pho Dec 6 00:03: "ဒီစာရင်းကိုဖိပြင်ထည့်ပေးပါ… တနေရာပြင် အကုန်ပြောင်း").
+       Tap = ဘောက်ချာ sheet (အရင်အတိုင်း); long-press = စျေး/ငွေ ပြင်.
+       ပုံစံ = လူ ကတ် long-press အတိုင်း (550ms, 10px ရွေ့ရင် ပယ်, pdLpFired နဲ့ tap ပယ်). */
+    var pdLpTimer = null, pdLpFired = false, pdLpX = 0, pdLpY = 0;
+    var pdListEl = document.getElementById('pdList');
+    pdListEl.addEventListener('pointerdown', function(e){
+      var row = e.target.closest('.pd-leg'); if (!row) return;
+      pdLpX = e.clientX; pdLpY = e.clientY; pdLpFired = false;
+      var vidx = parseInt(row.dataset.vidx, 10);
+      var lidx = parseInt(row.dataset.leg, 10);
+      if (isNaN(vidx) || isNaN(lidx)) return;
+      clearTimeout(pdLpTimer);
+      pdLpTimer = setTimeout(function(){
+        pdLpFired = true;
+        openLegEditSheet(vidx, lidx);
+        setTimeout(function(){ pdLpFired = false; }, 700);
+      }, 550);
+    });
+    pdListEl.addEventListener('pointermove', function(e){
+      if (pdLpTimer && (Math.abs(e.clientX - pdLpX) > 10 || Math.abs(e.clientY - pdLpY) > 10)) clearTimeout(pdLpTimer);
+    });
+    ['pointerup','pointercancel'].forEach(function(ev){
+      pdListEl.addEventListener(ev, function(){ clearTimeout(pdLpTimer); });
+    });
+    pdListEl.addEventListener('contextmenu', function(e){
+      if (e.target.closest('.pd-leg')) e.preventDefault();
+    });
+    /* v2.35 — စာကြောင်း ပြင် sheet wiring */
+    document.getElementById('lePrice').addEventListener('input', function(){ fxPriceSync('lePrice'); });
+    document.getElementById('leCancel').addEventListener('click', closeLegEditSheet);
+    document.getElementById('leSave').addEventListener('click', function(){
+      var v = vouchers[legEditCtx.vidx];
+      if (!v || !v.legs[legEditCtx.lidx]){ closeLegEditSheet(); return; }
+      var price = document.getElementById('lePrice').value.trim();
+      var amtRaw = document.getElementById('leAmount').value.trim();
+      var amt = Number(amtRaw);
+      if (!parseFxPrice(price)){ toast('စျေး မှားနေတယ်'); return; }
+      if (!amtRaw || isNaN(amt) || amt <= 0){ toast('ငွေ မှားနေတယ်'); return; }
+      var person = v.person, iso = v.date || DEFAULT_DATE;
+      v.legs[legEditCtx.lidx].price = price;
+      v.legs[legEditCtx.lidx].amount = amt;
+      persist();
+      closeLegEditSheet();
+      renderVouchers(); renderLedger(); renderPeople(); renderOverflow(); updateBadge(); renderDaily(); renderWeekly();
+      openPersonDaySheet(person, iso);
+      toast('ပြင်ပြီး');
     });
     document.getElementById('voucherEdit').addEventListener('click', function(){
       var v = vouchers[voucherSheetIdx];
@@ -3631,8 +3718,8 @@
       } else {
         list.forEach(function(v){
           var vidx = vouchers.indexOf(v);
-          v.legs.forEach(function(l){
-            html += '<div class="pd-leg" data-vidx="' + vidx + '">' +
+          v.legs.forEach(function(l, li){
+            html += '<div class="pd-leg" data-vidx="' + vidx + '" data-leg="' + li + '">' +
               '<div class="pd-leg-time">' + esc(v.time) + '</div>' +
               '<div class="v-leg">' + legLine(l) + '</div>' +
             '</div>';
@@ -3681,6 +3768,30 @@
     }
     function closeBreakdownSheet(){
       document.getElementById('breakdownOverlay').classList.remove('open');
+    }
+
+    /* ================= တစ်နေ့စာ စာကြောင်း ပြင် (v2.35) =================
+       Pho Dec 6 00:03: "ဒီစာရင်းကိုဖိပြင်ထည့်ပေးပါ။ စျေးမှားတာတွေ
+       ဘာတွေပြင်လို့ရအောင် တနေရာပြင် အကုန်ပြောင်း" — long-press a leg
+       in the person-day list → edit THAT leg's price + amount here.
+       Only the leg changes (team/fixture/market/pick untouched); the
+       leg price is a plain string, re-settled live everywhere. */
+    var legEditCtx = { vidx: -1, lidx: -1 };
+    function openLegEditSheet(vidx, lidx){
+      var v = vouchers[vidx]; if (!v || !v.legs[lidx]) return;
+      var l = v.legs[lidx];
+      legEditCtx = { vidx: vidx, lidx: lidx };
+      document.getElementById('leSub').textContent = v.person + ' · ' + dateLabel(v.date || DEFAULT_DATE) + ' · ' + v.time;
+      document.getElementById('leHead').innerHTML = '<div class="v-leg">' + legLine(l) + '</div>';
+      document.getElementById('lePrice').value = l.price || '';
+      document.getElementById('leAmount').value = String(l.amount);
+      fxPriceSync('lePrice');
+      document.getElementById('legEditOverlay').classList.add('open');
+      if (typeof lang === 'string' && lang === 'en') applyI18n();
+    }
+    function closeLegEditSheet(){
+      document.getElementById('legEditOverlay').classList.remove('open');
+      legEditCtx = { vidx: -1, lidx: -1 };
     }
 
     /* ================= fixtures / results / prices ================= */
@@ -4121,7 +4232,11 @@
       ['နေ့','Day'],
       ['လူသစ်','New person'],
       ['လူ','Person'],
-      ['ပြင်','Edit']
+      ['ပြင်','Edit'],
+      ['စာကြောင်း ပြင်','Edit line'],
+      ['ငွေ ပမာဏ','Amount'],
+      ['စျေး မှားနေတယ်','Invalid price'],
+      ['ငွေ မှားနေတယ်','Invalid amount']
     ];
     function translateStr(s){
       if (!s || typeof lang !== 'string' || lang !== 'en') return s;
