@@ -885,7 +885,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.22 · versionCode 33</div>
+        <div class="set-version">v2.23 · versionCode 34</div>
       </section>
     </main>
 
@@ -1411,7 +1411,7 @@
       'အာကြီး':'Arsenal', 'Ac':'AC Milan',
       'အေစီ':'AC Milan', 'မီလန်':'AC Milan',
       'အယ်လ်ရှာမာလ်':'Al Shamal', 'အလာဗက်':'Alaves',
-      'အလာဗတ်':'Alaves', 'အမြှောက်':'Arsenal',
+      'အလာဗတ်':'Alaves', 'အလာဘတ်':'Alaves', 'အမြှောက်':'Arsenal',
       'အာဖင်ကျယ်':'Arsenal', 'အက်စတွန်ဗီလာ':'Aston Villa',
       'villa':'Aston Villa', 'Bilbao':'Athletic Bilbao',
       'ဘီဘာအို':'Athletic Bilbao', 'အက်သလက်တစ်ဘီဘာအို':'Athletic Bilbao',
@@ -1466,12 +1466,31 @@
       var lk = k.toLowerCase();
       if (!(lk in ALIASES_LC)) ALIASES_LC[lk] = ALIASES[k];
     });
+    /* v2.23 — separator-normalised alias lookup: a team name containing '.',
+       ',' '(' ')' also resolves with those chars read as spaces (Pho Dec 5:
+       '.' ',' '(' ')' are Board separators). E.g. 'FC St. Pauli' also
+       resolves as 'FC St Pauli', 'Corinthians Paulista (SP)' as
+       'Corinthians Paulista SP'. Built once after all alias sources load. */
+    var ALIASES_NORM = {};
+    function buildAliasesNorm(){
+      Object.keys(ALIASES).forEach(function(k){
+        var nk = k.replace(/[.,()]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+        if (nk && !(nk in ALIASES_NORM)) ALIASES_NORM[nk] = ALIASES[k];
+      });
+    }
+    /* v2.23 — single team-name resolver (null when unknown). Order: exact,
+       input-lowercase, lowercase map, separator-normalised map. */
+    function resolveTeamName(s){
+      if (!s) return null;
+      var lk = String(s).toLowerCase();
+      return ALIASES[s] || ALIASES[lk] || ALIASES_LC[lk] || ALIASES_NORM[lk] || null;
+    }
     /* နာမည် ဘယ်လိုပဲ ရိုက်ထား/သိမ်းထား (မြန်မာ alias, English အတို, စာလုံးသေး) —
        alias map ကနေ မူရင်း English နာမည် အပြည့် ပြန်ပြောင်းတယ်။ မသိတဲ့ နာမည်ဆို ရိုက်ထားတဲ့အတိုင်း။ */
     function canonTeam(name){
       if (!name) return name;
       var s = String(name).trim();
-      return ALIASES[s] || ALIASES[s.toLowerCase()] || ALIASES_LC[s.toLowerCase()] || s;
+      return resolveTeamName(s) || s;
     }
     function teamMm(en){
       if (TEAM_MM[en]) return TEAM_MM[en];
@@ -1623,6 +1642,7 @@
       migrateTeamName(mt.away, mt.awayMm);
     });
     applyUserTeamNames(); /* v2.13 — stored names win over fixture-carried ones */
+    buildAliasesNorm(); /* v2.23 — separator-normalised alias lookup */
     function matchById(id){ for (var i=0;i<matches.length;i++) if (matches[i].id===id) return matches[i]; return null; }
     /* ဘော်ဒီ အကွက်ရဲ့ ထိရောက်တဲ့ အခြမ်း — သိမ်းထားတဲ့ leg.pick ကို မယုံဘဲ ပွဲစဉ်ရဲ့ လက်ရှိ အိမ်/အဝေး နဲ့
        အသင်း နံမည် (leg.teamEn) ကနေ ပြတိုင်း ပြန်တွက်တယ် (ပွဲစဉ် အိမ်/အဝေး ပြင်ရင် အဟောင်း အကွက်တွေပါ လိုက်မှန်တယ်)။
@@ -1797,6 +1817,74 @@
       .sort(function(a,b){ return b.length - a.length; });
     var OU_UNDER_KW = ['ဂိုးပေါင်းအောက်','ဂိုးအောက်','Goldunder','ဂိုးunder','Gအောက်','Gunder','GoldA','GA']
       .sort(function(a,b){ return b.length - a.length; });
+    /* v2.23 — new goal keywords (Pho Dec 5, "ဘာဖြစ်ဖြစ်ရအောင်လုပ်ပေးပါ"):
+       OVER += 'go up', 'over'; UNDER += 'gdown', 'under' (Latin,
+       case-insensitive). These are PLAIN WORDS, so they are matched on a
+       word boundary (stripKwWord) — a team name ending in the word
+       (Hannover) must NOT be eaten. The BOTH keywords below are NOT single
+       goal legs — do NOT add them to these lists. */
+    var OU_OVER_WORD = ['go up','over'];
+    var OU_UNDER_WORD = ['gdown','under'];
+    /* v2.23 — BOTH keywords (Pho Dec 5, corrected twice): 'စုံပေါ်'/'ပေါ်စုံ'
+       (and the အ-forms 'စုံအပေါ်'/'အပေါ်စုံ' — Pho's own 'မန်ယူအပေါ်စုံ')
+       = body on the GIVING team of that fixture + goal-OVER; 'စုံအောက်'/
+       'အောက်စုံ' = body on the RECEIVING team of that fixture + goal-UNDER;
+       same amount on both legs. The team name identifies the FIXTURE; the
+       keyword determines the side. NOT a single goal leg. Longest-first, so
+       'အပေါ်စုံ' is tried before 'ပေါ်စုံ' (else the leading အ is left over). */
+    var OU_BOTH_OVER_KW = ['စုံအပေါ်','အပေါ်စုံ','စုံပေါ်','ပေါ်စုံ'].sort(function(a,b){ return b.length - a.length; });
+    var OU_BOTH_UNDER_KW = ['စုံအောက်','အောက်စုံ'].sort(function(a,b){ return b.length - a.length; });
+    /* v2.23 — Board line normaliser (Pho Dec 5): '.' ',' '(' ')' are token
+       separators. A '.' between two digits is a decimal point (short-mode
+       amounts like 105.5) and ',' between digits is a thousand separator —
+       both are kept. Team names with '.'/'(' ')' still resolve via the
+       ALIASES_NORM fallback in resolveTeamName(). */
+    function normBoardLine(s){
+      s = s.replace(/(\d)\.(\d)/g, '$1\u0001$2');
+      s = s.replace(/(\d),(\d)/g, '$1$2');
+      s = s.replace(/[.,()]/g, ' ');
+      s = s.replace(/\u0001/g, '.');
+      return s.replace(/\s+/g, ' ').trim();
+    }
+    /* v2.23 — Myanmar amount units: digits + သိန်း (×100,000) / သောင်း
+       (×10,000). Absolute units — NOT scaled by the Board ×100 toggle.
+       A bare unit with no digits has no amount (stays red). */
+    function extractBoardAmount(s){
+      var um = s.match(/(\d+(?:\.\d+)?)\s*(သိန်း|သောင်း)\s*$/);
+      if (um){
+        var mult = um[2] === 'သိန်း' ? 100000 : 10000;
+        return { amount: Math.round(parseFloat(um[1]) * mult), rest: s.slice(0, s.length - um[0].length).trim() };
+      }
+      var amtM = s.match(boardEntryX100() ? /(\d+(?:\.\d+)?)\s*$/ : /(\d+)\s*$/);
+      if (!amtM) return null;
+      var amount = boardEntryX100() ? Math.round(parseFloat(amtM[1]) * 100) : parseInt(amtM[1], 10);
+      return { amount: amount, rest: s.slice(0, s.length - amtM[1].length).trim() };
+    }
+    /* v2.23 — BOTH keyword strip: returns {pick, rest} or null. Checked
+       BEFORE the plain OU keywords (a both-keyword is not a single goal leg). */
+    function stripBothKw(rest){
+      var list = OU_BOTH_OVER_KW.concat(OU_BOTH_UNDER_KW);
+      for (var i=0;i<list.length;i++){
+        if (rest.endsWith(list[i])){
+          return { pick: OU_BOTH_OVER_KW.indexOf(list[i]) !== -1 ? 'over' : 'under', rest: rest.slice(0, rest.length - list[i].length).trim() };
+        }
+      }
+      return null;
+    }
+    /* v2.23 — plain-word keyword strip (over/under/go up/gdown): match at
+       the end AND on a word boundary (space before, or the whole rest), so
+       a team name ending in the word (Hannover) is NOT eaten. */
+    function stripKwWord(rest, kws){
+      var lower = rest.toLowerCase();
+      for (var i=0;i<kws.length;i++){
+        var kw = kws[i].toLowerCase();
+        if (lower.endsWith(kw)){
+          var at = rest.length - kws[i].length;
+          if (at === 0 || /\s/.test(rest.charAt(at-1))) return rest.slice(0, at).trim();
+        }
+      }
+      return null;
+    }
     function stripOuKw(rest, kws){
       var lower = rest.toLowerCase();
       for (var i=0;i<kws.length;i++){
@@ -1806,57 +1894,83 @@
     }
     /* prevTeam = အနီးဆုံး အရှေ့က မှန်တဲ့ body စာကြောင်းရဲ့ အသင်း — အသင်း မပါတဲ့
        ဂိုးစာကြောင်း သက်သက် (ဥပမာ "ဂိုးပေါ် ၁၀၀၀၀" / "Gunder10000") ဆို အဲ့ဒီ ပွဲကို ကပ်တယ် */
-    function parseLine(raw, prevTeam){
-      var s = toLat(raw).replace(/,/g,'').trim();
+        function parseLine(raw, prevTeam){
+      var s = normBoardLine(toLat(raw));
       if (!s) return null;
-      var amtM = s.match(boardEntryX100() ? /(\d+(?:\.\d+)?)\s*$/ : /(\d+)\s*$/);
-      if (!amtM) return { valid:false, amount:0 };
-      /* ဘုတ် ထည့်တာ အတို (ဆက်တင် အတို XOR ဘုတ် ပြောင်း) ဆို ရိုက်တဲ့ ငွေ သုည ၂ လုံး ဖြုတ်ထားတာ (100 = 10000) — သိမ်းတာ အပြည့်။
-         ဒဿမ ပါရင် (105.5 = 10550) အတိအကျ ×100 လုပ် — Math.round က float အကြွင်း ရှင်းတယ် */
-      var amount = boardEntryX100() ? Math.round(parseFloat(amtM[1]) * 100) : parseInt(amtM[1], 10);
-      var rest = s.slice(0, s.length - amtM[1].length).trim();
+      var ex = extractBoardAmount(s);
+      if (!ex) return { valid:false, amount:0 };
+      var amount = ex.amount;
+      var rest = ex.rest;
       var price = null;
       var pm = rest.match(/^(=[+-]?\d+|=[+-]|=|[+-]?\d+(?:[+-]\d+)?|\d+[+\-=])\s+(.+)$/);
       if (pm) { price = pm[1]; rest = pm[2].trim(); }
-      var market = 'body', pick = null;
-      var stripped = stripOuKw(rest, OU_OVER_KW);
-      if (stripped !== null) { market='ou'; pick='over'; rest = stripped; }
-      else {
-        stripped = stripOuKw(rest, OU_UNDER_KW);
-        if (stripped !== null) { market='ou'; pick='under'; rest = stripped; }
+      var market = 'body', pick = null, bodyAmount = 0, isBoth = false;
+      /* v2.23 — BOTH keywords checked FIRST (they are not single goal legs). */
+      var both = stripBothKw(rest);
+      if (both){
+        isBoth = true; market = 'ou'; pick = both.pick; rest = both.rest;
+      } else {
+        var stripped = stripOuKw(rest, OU_OVER_KW);
+        if (stripped !== null) { market='ou'; pick='over'; rest = stripped; }
+        else {
+          stripped = stripOuKw(rest, OU_UNDER_KW);
+          if (stripped !== null) { market='ou'; pick='under'; rest = stripped; }
+          else {
+            stripped = stripKwWord(rest, OU_OVER_WORD);
+            if (stripped !== null) { market='ou'; pick='over'; rest = stripped; }
+            else {
+              stripped = stripKwWord(rest, OU_UNDER_WORD);
+              if (stripped !== null) { market='ou'; pick='under'; rest = stripped; }
+            }
+          }
+        }
       }
-      var teamEn, bodyAmount = 0;
+      var teamEn;
       if (market === 'ou' && rest === ''){
         /* အသင်း မပါတဲ့ ဂိုးစာကြောင်း — အရှေ့ body စာကြောင်းရဲ့ ပွဲကို ကပ်တယ်။
            အရှေ့မှာ မှန်တဲ့ body စာကြောင်း မရှိရင် အနီ (teamEn null) */
         teamEn = prevTeam || null;
       } else {
-        teamEn = ALIASES[rest] || ALIASES[rest.toLowerCase()] || ALIASES_LC[rest.toLowerCase()] || null;
+        teamEn = resolveTeamName(rest);
         /* ပေါင်းစာကြောင်း (v2.10, Pho Dec 4) — "အသင်း bodyငွေ GP/GA goalငွေ"
-           ဥပမာ "ဘာစီ 1250 GP250" = ဘာစီ body 1250 + Goal Over 250။
-           အသင်း နာမည် အပြည့်နဲ့ မတိုက်ဘူးဆိုရင် နောက်ဆုံး နံပါတ်ကို body ငွေလို့ ခွဲတယ် —
-           တစ်ကြောင်းကနေ body အကွက် + ဂိုး အကွက် ၂ ကွက် ထွက်တယ်။
-           body ငွေလည်း ဂိုးငွေလိုပဲ ဘုတ် ထည့်တာ အချိုး (boardEntryX100) အတိုင်း ဖတ်တယ်။
-           အသင်း နာမည် အပြည့် တိုက်ရင် အရင် ဦးစားပေး (Schalke 04 လို နံပါတ်ပါတဲ့ နာမည်တွေ မထိခိုက်အောင်) */
-        if (!teamEn && market === 'ou'){
+           "အသင်း bodyငွေ ဂိုးအပေါ်/အောက် goalငွေ" စတဲ့ ပုံစံ။ အသင်း အမည်
+           အစွန်း ရောက်တဲ့အထိ ရှာပြီး body ငွေ ကို ခွဲထုတ်တယ်။ နှစ်ကြောင်းလုံး
+           သိမ်းလိုက်ပြီ ဖြစ်တဲ့ အတွက် အရှေ့ body စာကြောင်းရဲ့ အမည်ကို အသုံးမပြုတော့ဘူး။
+           (ဂဏန်း အပိုင်း က ရိုးရိုးစာကြောင်း ပဲ ဖြစ်၊ သိန်း/သောင်း မပါဘူး — amount ကို
+           အရင် ခွဲထုတ်ပြီးပြီမို့ ဒီ regex က ပေါင်း body ငွေ ကိုပဲ ရှာတယ်။) */
+        if (!teamEn && market === 'ou' && !isBoth){
           var bodyM = rest.match(boardEntryX100() ? /^(.*?)(\d+(?:\.\d+)?)$/ : /^(.*?)(\d+)$/);
           if (bodyM){
             var teamPart = bodyM[1].trim();
             var bAmt = boardEntryX100() ? Math.round(parseFloat(bodyM[2]) * 100) : parseInt(bodyM[2], 10);
-            var teamEn2 = teamPart ? (ALIASES[teamPart] || ALIASES[teamPart.toLowerCase()] || ALIASES_LC[teamPart.toLowerCase()] || null) : null;
+            var teamEn2 = teamPart ? resolveTeamName(teamPart) : null;
             if (teamEn2 && bAmt > 0){ teamEn = teamEn2; bodyAmount = bAmt; rest = teamPart; }
           }
         }
       }
-      /* ပွဲစဉ် စစ် — ရွေးထားတဲ့ နေ့မှာ ဒီအသင်းရဲ့ ပွဲစဉ် ရှိမှ အစိမ်း (မှန်)။
-         ပွဲစဉ် မဖွင့်ရသေး / ဒီနေ့ မရှိတဲ့ ပွဲဆို အမည် သိသိကြီးနဲ့လည်း အနီ — Save မရ
-         (အမည် မသိတာနဲ့ အတူတူ) */
+      /* v2.23 — BOTH line: the body leg goes on the fixture's GIVING team
+         (အပေါ်စုံ) or RECEIVING team (အောက်စုံ), NOT on the named team.
+         The named team only identifies the fixture; the keyword determines
+         the side (Pho Dec 5, twice-confirmed: 'မန်ယူအပေါ်စုံ' on a
+         Newcastle-giving fixture = Newcastle body + goal-over;
+         'နယူးအောက်စုံ' on the same fixture = Man Utd body + goal-under).
+         bodyAmount = amount so the combined-line path (and its hasPrice
+         rule: body price AND ou price) applies. */
+      if (isBoth){
+        if (teamEn){
+          var mtB = matchForTeam(teamEn);
+          if (mtB){
+            var giver = (mtB.bodySide === 'home') ? mtB.home : mtB.away;
+            var receiver = (mtB.bodySide === 'home') ? mtB.away : mtB.home;
+            teamEn = (pick === 'over') ? giver : receiver;
+            bodyAmount = amount;
+          } else {
+            teamEn = null;
+          }
+        }
+      }
       var mt = teamEn ? matchForTeam(teamEn) : null;
       var hasFixture = !!mt;
-      /* v2.21 — စျေး မထွက်သေးတဲ့ ပွဲ (Pho Dec 5, "စျေးထွက်မှထည့်မယ်"): ပွဲစဉ် ရှိပေမယ့်
-         စျေး ဗလာ ဆို အနီ — စျေး မပါတဲ့ ထိုးကွက် မသိမ်းရအောင်။ body စာကြောင်း = body စျေး
-         (ရိုက်ထားတဲ့ စျေး ရှိရင် အဲ့ဒါ)၊ ဂိုး စာကြောင်း = ou စျေး၊ ပေါင်းစာကြောင်း = နှစ်ခုလုံး။
-         ပွဲစဉ် ပြင်ပြီး စျေး ထည့်လိုက်ရင် ဒီစာကြောင်းတွေ အစိမ်း ဖြစ်လာတယ်။ */
       var hasPrice = false;
       if (mt){
         if (bodyAmount) hasPrice = !!(price || mt.bodyPrice) && !!mt.ou;
