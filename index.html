@@ -220,23 +220,21 @@
         white-space:pre-wrap; word-break:break-word;
       }
       #boardInput::selection{ background:rgba(245,179,1,.35); }
-      /* Board autocomplete (v2.29) — ရိုက်တာနဲ့ အကြံပြုစာရင်း (Pho Dec 5 19:38) */
+      /* Board autocomplete strip (v2.30) — Gboard လို ဘုတ်အပေါ်က အကြံပြုစာရင်း (Pho Dec 5 20:48) */
       .board-suggest{
-        display:none; position:absolute; left:0; right:0; top:100%; z-index:30;
-        margin-top:6px; max-height:264px; overflow-y:auto;
-        background:#101c2a; border:1.5px solid #2b4a68; border-radius:12px;
-        box-shadow:0 10px 28px rgba(0,0,0,.55);
+        display:none; overflow-x:auto; overflow-y:hidden; white-space:nowrap;
+        margin:0 0 8px; padding:2px 0; scrollbar-width:none;
       }
+      .board-suggest::-webkit-scrollbar{ display:none; }
       .bs-item{
-        display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px;
-        padding:10px 12px; border-bottom:1px solid #1b2c3f; cursor:pointer; font-size:16.5px;
+        display:inline-flex; align-items:baseline; gap:6px;
+        padding:8px 12px; margin-right:8px; cursor:pointer; font-size:16px;
+        background:#101c2a; border:1.5px solid #2b4a68; border-radius:999px;
       }
-      .bs-item:last-child{ border-bottom:none; }
+      .bs-item:last-child{ margin-right:0; }
       .bs-item:active{ background:#1b3049; }
-      .bs-hit{ color:#9fb4c8; font-size:14.5px; }
       .bs-en{ color:#fff; font-weight:700; }
       .bs-mm{ color:#f5b301; font-weight:700; }
-      .bs-lg{ margin-left:auto; color:#8fa5ba; font-size:13.5px; font-weight:600; }
       /* Steppers (v2.29b) — ကော်မရှင် % + ပွဲစဉ် စျေး: decimal ရိုက်စရာ မလိုအောင် (Pho Dec 5 20:03/20:05) */
       .comm-step{ display:flex; align-items:stretch; gap:8px; }
       .comm-step input{ flex:1; min-width:0; }
@@ -769,10 +767,10 @@
             <span class="type-chip" id="boardPersonType">ထိုးသား</span>
             <span class="board-date" id="boardDate">02.12.2026</span>
           </div>
+          <div class="board-suggest" id="boardSuggest" aria-hidden="true"></div>
           <div class="board-wrap">
             <div class="board-backdrop" id="boardBackdrop" aria-hidden="true"></div>
             <textarea id="boardInput" rows="7" spellcheck="false" aria-label="စာရင်း ရိုက်ထည့်ရန် ဘုတ်"></textarea>
-            <div class="board-suggest" id="boardSuggest" aria-hidden="true"></div>
           </div>
           <div class="board-count" id="boardCount"></div>
           <div class="board-actions">
@@ -930,7 +928,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.29 · versionCode 40</div>
+        <div class="set-version">v2.30 · versionCode 41</div>
       </section>
     </main>
 
@@ -1598,7 +1596,9 @@
       'ဗီလာရီးရဲ':'Villarreal', 'bremen':'Werder Bremen',
       'werder':'Werder Bremen', 'West Bromwich(WBA)':'West Brom',
       'West Ham':'West Ham United', 'ဝုတ်ဘတ်':'Wolfsburg',
-      'Wolves':'Wolverhampton Wanderers', 'YANGON UNITED':'Yangon United'
+      'Wolves':'Wolverhampton Wanderers', 'YANGON UNITED':'Yangon United',
+      'Mochan':'Borussia M\'gladbach', 'Mochen':'Borussia M\'gladbach',
+      'Berlin':'Union Berlin'
     };
     Object.keys(TEAM_DATA_ALIASES).forEach(function(k){ if (!(k in ALIASES)) ALIASES[k] = TEAM_DATA_ALIASES[k]; });
     /* စာလုံးအကြီး/အသေး မခွဲတဲ့ ရှာပုံ — ALIASES က key တွေကို lowercase ပြောင်းပြီး lookup တစ်ခု
@@ -1610,15 +1610,16 @@
       var lk = k.toLowerCase();
       if (!(lk in ALIASES_LC)) ALIASES_LC[lk] = ALIASES[k];
     });
-    /* v2.23 — separator-normalised alias lookup: a team name containing '.',
-       ',' '(' ')' also resolves with those chars read as spaces (Pho Dec 5:
-       '.' ',' '(' ')' are Board separators). E.g. 'FC St. Pauli' also
-       resolves as 'FC St Pauli', 'Corinthians Paulista (SP)' as
-       'Corinthians Paulista SP'. Built once after all alias sources load. */
+    /* v2.30 — separator-normalised alias lookup: a team name containing any
+       Board separator ('.' ',' '-' '/' '=' ':' '_' '~' '(' ')' '{' '}')
+       also resolves with those chars read as spaces (Pho Dec 5). E.g.
+       'FC St. Pauli' also resolves as 'FC St Pauli', 'Corinthians
+       Paulista (SP)' as 'Corinthians Paulista SP', 'Zulte-Waregem' as
+       'Zulte Waregem'. Built once after all alias sources load. */
     var ALIASES_NORM = {};
     function buildAliasesNorm(){
       Object.keys(ALIASES).forEach(function(k){
-        var nk = k.replace(/[.,()]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+        var nk = k.replace(/[.,\/:=_\-~(){}]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
         if (nk && !(nk in ALIASES_NORM)) ALIASES_NORM[nk] = ALIASES[k];
       });
     }
@@ -1997,7 +1998,7 @@
        never swallow 'စုံပေါ်'/'အပေါ်စုံ'. */
     var OU_OVER_WORD = ['gold over','gold up','g over','go up','g up','over','ပေါ်','g p']
       .sort(function(a,b){ return b.length - a.length; });
-    var OU_UNDER_WORD = ['gold under','g under','gdown','under']
+    var OU_UNDER_WORD = ['gold under','g under','g out','gdown','under']
       .sort(function(a,b){ return b.length - a.length; });
     /* v2.23 — BOTH keywords (Pho Dec 5, corrected twice): 'စုံပေါ်'/'ပေါ်စုံ'
        (and the အ-forms 'စုံအပေါ်'/'အပေါ်စုံ' — Pho's own 'မန်ယူအပေါ်စုံ')
@@ -2008,16 +2009,28 @@
        'အပေါ်စုံ' is tried before 'ပေါ်စုံ' (else the leading အ is left over). */
     var OU_BOTH_OVER_KW = ['စုံအပေါ်','အပေါ်စုံ','စုံပေါ်','ပေါ်စုံ'].sort(function(a,b){ return b.length - a.length; });
     var OU_BOTH_UNDER_KW = ['စုံအောက်','အောက်စုံ'].sort(function(a,b){ return b.length - a.length; });
-    /* v2.23 — Board line normaliser (Pho Dec 5): '.' ',' '(' ')' are token
-       separators. A '.' between two digits is a decimal point (short-mode
+    /* v2.30 — Board line normaliser (Pho Dec 5): '.' ',' '-' '/' '=' ':'
+       '_' '~' '(' ')' '{' '}' are token separators (v2.23: only '.' ','
+       '(' ')'). A '.' between two digits is a decimal point (short-mode
        amounts like 105.5) and ',' between digits is a thousand separator —
-       both are kept. Team names with '.'/'(' ')' still resolve via the
-       ALIASES_NORM fallback in resolveTeamName(). */
+       both are kept. A '-' between two digits is a price dash (1-35/3-55),
+       a '-' after a digit at a word end is a bare-sign price (1-), and
+       '=' with its sign in a price token (1=, =+50, =-, =-50) is kept —
+       all are protected. The keyword dashes in 'g-'/'go-'/'gold-' are
+       protected too, so the Under keywords keep working. Team names with
+       '.'/'(' ')' still resolve via the ALIASES_NORM fallback in
+       resolveTeamName(). */
     function normBoardLine(s){
       s = s.replace(/(\d)\.(\d)/g, '$1\u0001$2');
       s = s.replace(/(\d),(\d)/g, '$1$2');
-      s = s.replace(/[.,()]/g, ' ');
-      s = s.replace(/\u0001/g, '.');
+      s = s.replace(/(\d)-(\d)/g, '$1\u0002$2');
+      s = s.replace(/(\d)-(?=\s|$)/g, '$1\u0002');
+      s = s.replace(/\b(gold|go|g)-(?=[\s\d]|$)/gi, function(m, w){ return w + '\u0002'; });
+      s = s.replace(/(\d)=/g, '$1\u0003');
+      s = s.replace(/=([+-])/g, function(m, sign){ return '\u0003' + (sign === '+' ? '\u0004' : '\u0005'); });
+      s = s.replace(/^(\s*)=(?=\s|$)/, '$1\u0003');
+      s = s.replace(/[.,\/=:_\-~(){}]/g, ' ');
+      s = s.replace(/\u0001/g, '.').replace(/\u0002/g, '-').replace(/\u0003/g, '=').replace(/\u0004/g, '+').replace(/\u0005/g, '-');
       return s.replace(/\s+/g, ' ').trim();
     }
     /* v2.23 — Myanmar amount units: digits + သိန်း (×100,000) / သောင်း
@@ -2187,7 +2200,7 @@
       if (boardClear.disabled) disarmClear();
     }
     boardInput.addEventListener('input', function(){ disarmClear(); renderBoard(); });
-    /* ======= Board autocomplete (v2.29, Pho Dec 5 19:38) — ရိုက်တာနဲ့ အကြံပြုစာရင်း =======
+    /* ======= Board autocomplete (v2.29, Pho Dec 5 19:38; strip v2.30, Pho Dec 5 20:48) — ရိုက်တာနဲ့ အကြံပြုစာရင်း =======
        Board textarea မှာ အသင်းနာမည် စ ရိုက်တာနဲ့ app က လက်ခံတဲ့ အမည်တူတွေ ပြပေးတယ်
        (ဥပမာ "ရီရဲ" → ရီရဲမက်ထရစ် Real Madrid / ရီရဲဆိုစီဒက် Real Sociedad)။
        အမည်တွေက app ရဲ့ ကိုယ်ပိုင် data ပဲ (TEAM_CATALOG en/mm + ALIASES) — အသစ် မထွင်ဘူး။
@@ -2267,12 +2280,10 @@
       if (!list.length){ hideBoardSuggest(); return; }
       var html = '';
       for (var i=0;i<list.length;i++){
-        var t = list[i].t, hit = list[i].hit;
+        var t = list[i].t;
         html += '<div class="bs-item" data-en="' + esc(t.en) + '">' +
-          (hit && hit !== t.en && hit !== t.mm ? '<span class="bs-hit">' + esc(hit) + '</span>' : '') +
           '<span class="bs-en">' + esc(t.en) + '</span>' +
-          '<span class="bs-mm">' + esc(t.mm || t.en) + '</span>' +
-          '<span class="bs-lg">' + esc(t.lg) + '</span></div>';
+          '<span class="bs-mm">' + esc(t.mm || t.en) + '</span></div>';
       }
       boardSuggestEl.innerHTML = html;
       boardSuggestEl.style.display = 'block';
