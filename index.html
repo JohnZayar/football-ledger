@@ -1003,9 +1003,21 @@
             <span class="set-label">အသင်းအမည်များ</span>
             <button class="set-btn" id="teamNamesAdd">＋ ထည့်မည်</button>
           </div>
+          <div class="set-row">
+            <span class="set-label">Team list</span>
+            <span class="set-val" id="remoteTeamsInfo">&#8212;</span>
+            <button class="set-btn" id="remoteTeamsRefresh">Refresh</button>
+          </div>
+          <div class="set-row">
+            <span class="set-label">ဖုန်းတိုင်းကို မျှဝေမည်</span>
+            <div class="seg" role="group" aria-label="ဖုန်းတိုင်းကို မျှဝေမည်">
+              <button class="seg-btn" id="shareOff">OFF</button>
+              <button class="seg-btn" id="shareOn">ON</button>
+            </div>
+          </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.46 · versionCode 57</div>
+        <div class="set-version">v2.48 · versionCode 59</div>
       </section>
     </main>
 
@@ -1565,6 +1577,12 @@
        မမြင်ရလို့"): bettors + hedge TOGETHER, combined Total. Persisted
        like the other toggles; default bettor. */
     var sumView = 'bettor';
+    /* v2.48 — share my added team names with all phones (Pho Dec 6 21:14):
+       DEFAULT OFF. Only Pho turns it ON, on his phone; buyers leave it
+       OFF and their added names stay local-only, exactly as in v2.45.
+       Declared here (before restore() runs) so the restored value is
+       not wiped by a later `var x = false` assignment. */
+    var shareTeamNames = false;
     function persist(){
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -1579,7 +1597,8 @@
           shortAmt: shortAmt,
           boardInvertInput: boardInvertInput,
           userTeamNames: userTeamNames,
-          sumView: sumView
+          sumView: sumView,
+          shareTeamNames: shareTeamNames
         }));
       } catch (e) { /* storage full / unavailable — app keeps working in memory */ }
     }
@@ -1603,6 +1622,7 @@
       if (typeof d.boardInvertInput === 'boolean') boardInvertInput = d.boardInvertInput;
       if (d.userTeamNames && typeof d.userTeamNames === 'object' && !Array.isArray(d.userTeamNames)) userTeamNames = d.userTeamNames;
       if (d.sumView === 'hedge' || d.sumView === 'bettor' || d.sumView === 'all') sumView = d.sumView;
+      if (typeof d.shareTeamNames === 'boolean') shareTeamNames = d.shareTeamNames;
       if (typeof d.pin === 'string' && /^\d{4}$/.test(d.pin)) legacyPin = d.pin;
     }
     restore();
@@ -1922,6 +1942,17 @@
         var utn = userTeamNames[en];
         if (utn && typeof utn.code === 'string' && utn.code) return utn.code;
       }
+      /* v2.47 — a remote (online-list) TV code flows through teamShort
+         ONLY for teams that are NOT baked in: a new remote team's code
+         is its short display name on cards/sheets. Built-in teams keep
+         their existing teamShort (their TV codes live in TEAM_CODE
+         only, v2.31), so a remote code for a baked-in team never
+         changes its card name. typeof-guards: teamShort is also
+         exercised in verify contexts without remoteTeams. */
+      if (typeof remoteTeams !== 'undefined' && typeof TEAM_MM_BUILTIN !== 'undefined' && !(en in TEAM_MM_BUILTIN)){
+        var rt = remoteTeams[en];
+        if (rt && typeof rt === 'object' && typeof rt.code === 'string' && rt.code) return rt.code;
+      }
       if (TEAM_SHORT[en]) return TEAM_SHORT[en];
       var s = String(en);
       s = s.replace(/\s*\([^)]*\)\s*$/, '');
@@ -2045,12 +2076,226 @@
     function applyUserTeamCodes(){
       Object.keys(TEAM_CODE).forEach(function(k){ delete TEAM_CODE[k]; });
       Object.keys(TEAM_CODE_BUILTIN).forEach(function(k){ TEAM_CODE[k] = TEAM_CODE_BUILTIN[k]; });
+      /* v2.47 — remote TV codes overlay built-in (user still wins below). */
+      if (typeof remoteTeams !== 'undefined'){
+        Object.keys(remoteTeams).forEach(function(en){
+          var rec = remoteTeams[en];
+          if (rec && typeof rec === 'object' && typeof rec.code === 'string' && rec.code) TEAM_CODE[en] = rec.code;
+        });
+      }
       Object.keys(userTeamNames).forEach(function(en){
         var rec = userTeamNames[en];
         if (rec && typeof rec === 'object' && typeof rec.code === 'string' && rec.code) TEAM_CODE[en] = rec.code;
       });
     }
     applyUserTeamCodes(); /* v2.45 — load-time merge of stored user codes */
+    /* ================= v2.47 — shared team list from the internet (Pho Dec 6 20:56) =================
+       Pho chose the online list over baking names into each APK: a name he
+       adds reaches ALL phones without a new install. The fetch is an
+       ENHANCEMENT, never a requirement — the app opens and works fully
+       offline from the baked-in lists + the last fetched list (cached in
+       localStorage) + names taught on this phone.
+       Priority (highest first): user-taught names (v2.45 userTeamNames) >
+       remote list > baked-in lists. The merge covers name resolution
+       (ALIASES / ALIASES_LC / ALIASES_NORM), Myanmar display names
+       (TEAM_MM) and TV codes (TEAM_CODE — remote overlays built-in,
+       user still wins; see applyUserTeamCodes). */
+    var REMOTE_TEAMS_URL = 'https://fl.23ledger.com/team-data.json';
+    var REMOTE_TEAMS_KEY = 'offfl_remote_teams';
+    var REMOTE_TEAMS_AT_KEY = 'offfl_remote_teams_at';
+    var REMOTE_TEAMS_TIMEOUT_MS = 8000;
+    var REMOTE_TEAMS_MAX = 5000;
+    var REMOTE_TEAMS_MAX_BYTES = 500 * 1024;
+    var remoteTeams = {};
+    var remoteTeamsRaw = '';
+    var remoteTeamsAt = 0;
+    /* Validate the fetched payload: a plain object, at most
+       REMOTE_TEAMS_MAX teams, every value an object with a string mm
+       and an array aliases (all strings); code, if present, a string. */
+    function validateRemoteTeams(obj){
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+      var keys = Object.keys(obj);
+      if (keys.length > REMOTE_TEAMS_MAX) return false;
+      for (var i = 0; i < keys.length; i++){
+        var v = obj[keys[i]];
+        if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+        if (typeof v.mm !== 'string') return false;
+        if (!Array.isArray(v.aliases)) return false;
+        for (var j = 0; j < v.aliases.length; j++) if (typeof v.aliases[j] !== 'string') return false;
+        if (v.code !== undefined && typeof v.code !== 'string') return false;
+      }
+      return true;
+    }
+    /* Merge the in-memory remote list into the live maps (ALIASES /
+       TEAM_MM only — ALIASES_LC / ALIASES_NORM are rebuilt by
+       rebuildTeamMaps). Called on baked-in maps, so remote wins over
+       baked-in; user names are applied after, so user wins over remote. */
+    function applyRemoteTeamsToMaps(){
+      Object.keys(remoteTeams).forEach(function(en){
+        var rec = remoteTeams[en];
+        if (!rec || typeof rec !== 'object') return;
+        ALIASES[en.toLowerCase()] = en;
+        var list = [];
+        if (typeof rec.mm === 'string' && rec.mm) list.push(rec.mm);
+        if (Array.isArray(rec.aliases)) list = list.concat(rec.aliases);
+        list.forEach(function(a){
+          if (!a) return;
+          a = String(a);
+          ALIASES[a] = en;
+        });
+        if (typeof rec.mm === 'string' && rec.mm) TEAM_MM[en] = rec.mm;
+      });
+    }
+    /* Full re-merge from the built-in snapshots: baked-in, then remote,
+       then fixture-carried names, then user-taught names; then the
+       lowercase + separator-normalised maps and the TV codes are rebuilt.
+       Rebuilding (instead of patching) is what drops STALE remote
+       entries after a refresh — a team removed from the online list
+       stops resolving. Fixture-carried names are re-applied so they
+       are not lost by the rebuild (they are also migrated into
+       userTeamNames by migrateTeamName at load). */
+    function rebuildTeamMaps(){
+      Object.keys(ALIASES).forEach(function(k){ delete ALIASES[k]; });
+      Object.keys(ALIASES_BUILTIN).forEach(function(k){ ALIASES[k] = ALIASES_BUILTIN[k]; });
+      Object.keys(TEAM_MM).forEach(function(k){ delete TEAM_MM[k]; });
+      Object.keys(TEAM_MM_BUILTIN).forEach(function(k){ TEAM_MM[k] = TEAM_MM_BUILTIN[k]; });
+      applyRemoteTeamsToMaps();
+      matches.forEach(function(mt){
+        registerTeam(mt.home, mt.homeMm);
+        registerTeam(mt.away, mt.awayMm);
+      });
+      applyUserTeamNames();
+      Object.keys(ALIASES_LC).forEach(function(k){ delete ALIASES_LC[k]; });
+      Object.keys(ALIASES).forEach(function(k){
+        var lk = k.toLowerCase();
+        if (!(lk in ALIASES_LC)) ALIASES_LC[lk] = ALIASES[k];
+      });
+      Object.keys(ALIASES_NORM).forEach(function(k){ delete ALIASES_NORM[k]; });
+      buildAliasesNorm();
+      applyUserTeamCodes();
+    }
+    /* Load the cached remote list (last successful fetch) and merge it,
+       so an offline phone still resolves the teams it fetched before.
+       Runs at load, before the first Board render. Returns true when a
+       valid cached list was applied. */
+    function loadCachedRemoteTeams(){
+      var raw = '';
+      var at = 0;
+      try { raw = localStorage.getItem(REMOTE_TEAMS_KEY) || ''; } catch (e) { raw = ''; }
+      try { at = Number(localStorage.getItem(REMOTE_TEAMS_AT_KEY) || 0) || 0; } catch (e) { at = 0; }
+      if (!raw) return false;
+      var obj = null;
+      try { obj = JSON.parse(raw); } catch (e) { return false; }
+      if (!validateRemoteTeams(obj)) return false;
+      remoteTeams = obj;
+      remoteTeamsRaw = raw;
+      remoteTeamsAt = at;
+      rebuildTeamMaps();
+      return true;
+    }
+    function storeRemoteTeams(raw, obj){
+      remoteTeams = obj;
+      remoteTeamsRaw = raw;
+      remoteTeamsAt = Date.now();
+      try { localStorage.setItem(REMOTE_TEAMS_KEY, raw); } catch (e) {}
+      try { localStorage.setItem(REMOTE_TEAMS_AT_KEY, String(remoteTeamsAt)); } catch (e) {}
+    }
+    /* Fetch the shared list now. Non-blocking: callers never await it
+       for boot. On success the new list is cached + merged + the pages
+       re-rendered; on ANY failure (offline, timeout, non-200, bad JSON,
+       validation) it fails SILENTLY — the app keeps working from the
+       cached / baked-in / local names. Manual refresh (manual=true)
+       reports briefly via toast(): 'updated' / 'already latest' /
+       'no connection'. Returns a promise (false when nothing changed). */
+    function fetchRemoteTeams(manual){
+      if (typeof fetch !== 'function'){ if (manual) toast('no connection'); return Promise.resolve(false); }
+      var ctrl = null, timer = null;
+      if (typeof AbortController !== 'undefined'){
+        try {
+          ctrl = new AbortController();
+          timer = setTimeout(function(){ try { ctrl.abort(); } catch (e) {} }, REMOTE_TEAMS_TIMEOUT_MS);
+        } catch (e) { ctrl = null; }
+      }
+      var opts = ctrl ? { signal: ctrl.signal } : {};
+      return fetch(REMOTE_TEAMS_URL, opts).then(function(res){
+        if (!res || !res.ok) throw new Error('http ' + (res && res.status));
+        return res.text();
+      }).then(function(raw){
+        if (typeof raw !== 'string' || raw.length > REMOTE_TEAMS_MAX_BYTES) throw new Error('too big');
+        var obj = JSON.parse(raw);
+        if (!validateRemoteTeams(obj)) throw new Error('invalid');
+        if (raw === remoteTeamsRaw){
+          if (manual) toast('already latest');
+          return false;
+        }
+        storeRemoteTeams(raw, obj);
+        rebuildTeamMaps();
+        renderRemoteTeamsRow();
+        refreshAllAfterTeamName();
+        if (manual) toast('updated');
+        return true;
+      }).catch(function(){
+        if (manual) toast('no connection');
+        return false;
+      }).then(function(r){
+        if (timer) clearTimeout(timer);
+        return r;
+      });
+    }
+    /* Settings row: the remote list date + count, or '—' when never fetched. */
+    function remoteTeamsInfo(){
+      if (!remoteTeamsAt || !Object.keys(remoteTeams).length) return null;
+      var d = new Date(remoteTeamsAt);
+      var date = d.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getFullYear();
+      return { date: date, count: Object.keys(remoteTeams).length };
+    }
+    function renderRemoteTeamsRow(){
+      var el = document.getElementById('remoteTeamsInfo');
+      if (!el) return;
+      var info = remoteTeamsInfo();
+      el.textContent = info ? (info.date + ' \u00b7 ' + info.count) : '\u2014';
+    }
+    loadCachedRemoteTeams(); /* v2.47 — last fetched list, before the first Board render */
+    /* ================= v2.48 — upload a team Pho adds to the shared online list (Pho Dec 6 21:14) =================
+       v2.47's fetch lets one update reach all phones, but adding a name
+       still went through Muse. Now Pho's own phone can push a name he
+       adds: when the share toggle (Settings, default OFF) is ON and Pho
+       saves a NEW team via the add-team sheet, the app POSTs it to the
+       Worker (fl.23ledger.com/api/add-team), which commits it to the
+       repo's team-data.json; every phone picks it up on its next fetch.
+       Only ADD uploads (never edit/delete/boot); one attempt per save,
+       no retry loop; the name always stays local even when the upload
+       fails (the save already toasted). The Worker dedupes by English
+       name, so re-uploading the same team is harmless. */
+    var SHARE_TEAMS_URL = 'https://fl.23ledger.com/api/add-team';
+    var SHARE_TEAMS_TIMEOUT_MS = 8000;
+    function uploadSharedTeam(en, mm, code){
+      if (!shareTeamNames) return Promise.resolve(false);
+      if (typeof fetch !== 'function'){ toast('မျှဝေ၍ မရ · ဒီဖုန်းမှာပဲ သိမ်းပြီး'); return Promise.resolve(false); }
+      var ctrl = null, timer = null;
+      if (typeof AbortController !== 'undefined'){
+        try {
+          ctrl = new AbortController();
+          timer = setTimeout(function(){ try { ctrl.abort(); } catch (e) {} }, SHARE_TEAMS_TIMEOUT_MS);
+        } catch (e) { ctrl = null; }
+      }
+      var opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ english: en, mm: mm || '', code: code || '' }) };
+      if (ctrl) opts.signal = ctrl.signal;
+      return fetch(SHARE_TEAMS_URL, opts).then(function(res){
+        if (!res || !res.ok) throw new Error('http ' + (res && res.status));
+        return res.json();
+      }).then(function(j){
+        if (!j || j.ok !== true) throw new Error('not ok');
+        toast('မျှဝေပြီး');
+        return true;
+      }).catch(function(){
+        toast('မျှဝေ၍ မရ · ဒီဖုန်းမှာပဲ သိမ်းပြီး');
+        return false;
+      }).then(function(r){
+        if (timer) clearTimeout(timer);
+        return r;
+      });
+    }
     /* v2.45 — in-app add-team-name save path (Pho Dec 6 20:00: buyers keep
        sending unknown-team errors — add the name on the spot, app-wide).
        A name that already resolves is treated as EDITING that team's
@@ -2082,7 +2327,11 @@
        already use it keep their stored English name (only future Board
        typing stops resolving it). Alias keys the record contributed are
        removed (built-in ones restored to their built-in target); the
-       norm map is rebuilt from the current ALIASES. */
+       norm map is rebuilt from the current ALIASES. v2.47 — rebuild from the
+       snapshots (built-in + remote + fixtures + remaining user names)
+       instead of patching alias keys by hand: deleting a user edit of a
+       REMOTE team must leave the remote team resolving, and a stale
+       remote alias must not survive. */
     function deleteUserTeamName(en){
       en = String(en || '').trim();
       if (!en) return false;
@@ -2090,26 +2339,7 @@
       var rec = userTeamNames[canon];
       if (!rec || typeof rec !== 'object') return false;
       delete userTeamNames[canon];
-      var keys = [canon.toLowerCase()];
-      if (typeof rec.mm === 'string' && rec.mm) keys.push(rec.mm);
-      if (Array.isArray(rec.aliases)) keys = keys.concat(rec.aliases);
-      keys.forEach(function(k){
-        if (!k) return;
-        if (ALIASES[k] === canon){
-          if (k in ALIASES_BUILTIN) ALIASES[k] = ALIASES_BUILTIN[k];
-          else delete ALIASES[k];
-        }
-        var lk = String(k).toLowerCase();
-        if (ALIASES_LC[lk] === canon){
-          if (lk in ALIASES_LC_BUILTIN) ALIASES_LC[lk] = ALIASES_LC_BUILTIN[lk];
-          else delete ALIASES_LC[lk];
-        }
-      });
-      if (canon in TEAM_MM_BUILTIN) TEAM_MM[canon] = TEAM_MM_BUILTIN[canon];
-      else if (TEAM_MM[canon] === rec.mm) delete TEAM_MM[canon];
-      Object.keys(ALIASES_NORM).forEach(function(k){ delete ALIASES_NORM[k]; });
-      buildAliasesNorm();
-      applyUserTeamCodes();
+      rebuildTeamMaps();
       persist();
       return true;
     }
@@ -4703,6 +4933,11 @@
       ['အဟောင်း စာရင်း','Old data'],
       ['မသတ်မှတ်ရသေး','Not set'],
       ['ဘာသာစကား','Language'],
+      ['ဖုန်းတိုင်းကို မျှဝေမည်','Share with all phones'],
+      ['မျှဝေပြီး','Shared'],
+      ['မျှဝေ၍ မရ · ဒီဖုန်းမှာပဲ သိမ်းပြီး','Could not share · saved on this phone only'],
+      ['မျှဝေ ဖွင့်ပြီး','Sharing on'],
+      ['မျှဝေ ပိတ်ပြီး','Sharing off'],
       ['ပွဲစဉ် အသစ် ထည့်ရန်','Add Fixture'],
       ['ပွဲစဉ် ထည့်ရန်','Add Fixture'],
       ['ပွဲစဉ် ပြင်ရန်','Edit Fixture'],
@@ -4878,7 +5113,10 @@
       document.getElementById('langEn').classList.toggle('on', lang === 'en');
       document.getElementById('shortOff').classList.toggle('on', !shortAmt);
       document.getElementById('shortOn').classList.toggle('on', shortAmt);
+      document.getElementById('shareOff').classList.toggle('on', !shareTeamNames);
+      document.getElementById('shareOn').classList.toggle('on', shareTeamNames);
       renderTeamNamesList(); /* v2.45 — အသင်း အမည် စာရင်း */
+      renderRemoteTeamsRow(); /* v2.47 — online team-list date/count */
     }
     /* ================= v2.45 — အသင်း အမည် ထည့်/ပြင် (Pho Dec 6 20:00) =================
        One sheet + one Settings list; reuses .overlay/.sheet/.field/
@@ -4936,8 +5174,14 @@
       teamSheetEditEn = null;
       refreshAllAfterTeamName();
       toast(wasEdit ? 'အသင်း ပြင်ပြီး' : 'အသင်း ထည့်ပြီး');
+      /* v2.48 — ADD only + share ON: push the new name to the shared
+         online list (uploadSharedTeam checks the toggle; edit never
+         uploads). The save is already done and toasted above, so a
+         failed upload only changes the toast, never the local name. */
+      if (!wasEdit) uploadSharedTeam(resolveTeamName(en) || en, mm, code);
     });
     document.getElementById('teamNamesAdd').addEventListener('click', function(){ openTeamNameSheet(''); });
+    document.getElementById('remoteTeamsRefresh').addEventListener('click', function(){ fetchRemoteTeams(true); }); /* v2.47 — manual team-list refresh */
     document.getElementById('teamNamesList').addEventListener('click', function(e){
       var ed = e.target.closest('[data-tn-edit]');
       if (ed){ openTeamNameSheetEdit(ed.getAttribute('data-tn-edit')); return; }
@@ -4966,6 +5210,20 @@
     }
     document.getElementById('shortOff').addEventListener('click', function(){ if (shortAmt) setShortAmt(false); });
     document.getElementById('shortOn').addEventListener('click', function(){ if (!shortAmt) setShortAmt(true); });
+    /* v2.48 — share toggle (Pho Dec 6 21:14, mirrors setShortAmt):
+       DEFAULT OFF. Only Pho turns it ON, on his phone. When ON, a NEW
+       team saved via the add-team sheet is also POSTed to the shared
+       online list (uploadSharedTeam); when OFF, added names stay
+       local-only. */
+    function setShareTeamNames(on){
+      shareTeamNames = !!on;
+      persist();
+      renderSettings();
+      if (lang === 'en') applyI18n();
+      toast(shareTeamNames ? 'မျှဝေ ဖွင့်ပြီး' : 'မျှဝေ ပိတ်ပြီး');
+    }
+    document.getElementById('shareOff').addEventListener('click', function(){ if (shareTeamNames) setShareTeamNames(false); });
+    document.getElementById('shareOn').addEventListener('click', function(){ if (!shareTeamNames) setShareTeamNames(true); });
 
     /* ----- Password (PIN) ပြန်သတ်မှတ် ----- */
     var pinOverlay = document.getElementById('pinOverlay');
@@ -5068,6 +5326,7 @@
     renderPrices();
     updateBadge();
     renderSettings();
+    fetchRemoteTeams(false); /* v2.47 — non-blocking: never holds up boot; silent when offline */
     document.documentElement.lang = lang;
     if (lang === 'en') applyI18n();
     startI18nObserver();
