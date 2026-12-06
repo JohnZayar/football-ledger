@@ -464,6 +464,14 @@
         display:flex; align-items:center; justify-content:center; gap:4px;
       }
       .leg-del-btn:active{ background:var(--red); color:#fff; }
+      /* v2.39 — ဘောက်ချာ sheet သီးသန့် (Pho Dec 6 08:29: ဒါကိုပဲ): ✕ သင်္ကေတပဲ (သေးသေး),
+         လိုင်း တစ်ကြောင်းတည်း (အမည် မကွဲအောင်), စျေး chip ထိလို့ ပြင်လို့ရ */
+      #vSheetLegs .leg-del-btn{ min-width:44px; height:44px; min-height:44px; padding:0 8px; font-size:17px; }
+      #vSheetLegs .v-line-team{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      #vSheetLegs .v-line-price[data-vprice]{ cursor:pointer; }
+      /* v2.39 — စျေး ပြင် အကွက်လေး (Pho Dec 6 08:39: -[3-50]+): သေးသေး, စျေးတကွက် အလယ် */
+      #legPriceOverlay .sheet{ max-height:92dvh; display:flex; flex-direction:column; }
+      #legPriceOverlay #lpPrice{ flex:1 1 auto; min-width:0; width:auto; text-align:center; font-size:20px; font-weight:800; }
       .v-head{ color:#1d6fb8; font-size:17px; font-weight:800; }
       @media (prefers-color-scheme: dark){ .v-head{ color:#6db9f2; } }
       .v-meta{ color:var(--muted); font-size:13.5px; margin:2px 0 7px; }
@@ -963,7 +971,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.38 · versionCode 49</div>
+        <div class="set-version">v2.39 · versionCode 50</div>
       </section>
     </main>
 
@@ -1214,7 +1222,6 @@
         <button class="fx-del-btn" id="voucherDelete">ဒီ ဘောက်ချာ ဖျက်မည်</button>
         <div class="sheet-actions">
           <button class="close" id="voucherClose">ပိတ်မည်</button>
-          <button class="done" id="voucherEdit">ပြင်မည်</button>
         </div>
       </div>
     </div>
@@ -1290,6 +1297,24 @@
         <div class="sheet-actions">
           <button class="close" id="leCancel">ပိတ်မည်</button>
           <button class="done" id="leSave">သိမ်းမည်</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======= ဘောက်ချာ စာကြောင်း စျေး ပြင် အကွက်လေး (v2.39, Pho Dec 6 08:39: -[3-50]+) ======= -->
+    <div class="overlay" id="legPriceOverlay" role="dialog" aria-modal="true" aria-label="စျေး ပြင်">
+      <div class="sheet">
+        <h3>စျေး ပြင်</h3>
+        <div class="sheet-sub" id="lpSub"></div>
+        <div id="lpHead"></div>
+        <div class="fx-price-step">
+          <button class="fx-step-btn" type="button" id="lpMinus" aria-label="ပြား လျှော့">−</button>
+          <input id="lpPrice" type="text" autocomplete="off" />
+          <button class="fx-step-btn" type="button" id="lpPlus" aria-label="ပြား တိုး">+</button>
+        </div>
+        <div class="sheet-actions">
+          <button class="close" id="lpCancel">ပိတ်မည်</button>
+          <button class="done" id="lpSave">သိမ်းမည်</button>
         </div>
       </div>
     </div>
@@ -3018,7 +3043,9 @@
        အရောင်က Home/Away နဲ့ မဆိုင် — Away က ပေးဘက် ဖြစ်ရင်လည်း အစိမ်းနု ပဲ။
        ဂိုးရလဒ် = ပွဲစဉ်မှာ သိမ်းထားတဲ့ score (လယ်ဂျာ သုံးတဲ့ အရင်းအမြစ် အတူတူ) — FT မထည့်ရသေးရင် မပြ။
        O/U လိုင်းလည်း တစ်ကြောင်းတည်း, စျေး chip အရောင် မပါ, ဂိုးရလဒ် သေးသေး ပါတယ်။ */
-    function legLine(leg){
+    function legLine(leg, opts){
+      var short = !!(opts && opts.short);
+      var teamName = short ? matchTeamAbbr : teamMm;
       var mt = matchById(leg.matchId);
       var res = legResHtml(settleLeg(leg));
       var scoreHtml = (mt && mt.ft)
@@ -3028,8 +3055,8 @@
         var word = leg.pick === 'over' ? 'ဂိုးအပေါ်' : 'ဂိုးအောက်';
         var ouTeam = mt ? mt.home : (leg.teamEn || '');
         return '<div class="v-line">' +
-          '<span class="v-line-price">' + esc(leg.price) + '</span>' +
-          '<span class="v-line-team">' + esc(teamMm(ouTeam)) + ' ' + word + '</span>' +
+          '<span class="v-line-price"' + (short ? ' data-vprice="1"' : '') + '>' + esc(leg.price) + '</span>' +
+          '<span class="v-line-team">' + esc(teamName(ouTeam)) + ' ' + word + '</span>' +
           '<span class="v-line-amt">' + plainAmt(leg.amount) + '</span>' +
           scoreHtml +
           res +
@@ -3037,8 +3064,8 @@
       }
       if (!mt){
         return '<div class="v-line">' +
-          '<span class="v-line-price">' + esc(leg.price) + '</span>' +
-          '<span class="v-line-team">' + esc(teamMm(leg.teamEn || '')) + '</span>' +
+          '<span class="v-line-price"' + (short ? ' data-vprice="1"' : '') + '>' + esc(leg.price) + '</span>' +
+          '<span class="v-line-team">' + esc(teamName(leg.teamEn || '')) + '</span>' +
           '<span class="v-line-amt">' + plainAmt(leg.amount) + '</span>' +
           res +
         '</div>';
@@ -3047,8 +3074,8 @@
       var giverSide = mt.bodySide === 'away' ? 'away' : 'home';
       var pickedTeam = effPick === 'away' ? mt.away : mt.home;
       return '<div class="v-line">' +
-        '<span class="v-line-price' + (effPick === giverSide ? ' giver' : ' receiver') + '">' + esc(leg.price) + '</span>' +
-        '<span class="v-line-team">' + esc(teamMm(pickedTeam)) + '</span>' +
+        '<span class="v-line-price' + (effPick === giverSide ? ' giver' : ' receiver') + '"' + (short ? ' data-vprice="1"' : '') + '>' + esc(leg.price) + '</span>' +
+        '<span class="v-line-team">' + esc(teamName(pickedTeam)) + '</span>' +
         '<span class="v-line-amt">' + plainAmt(leg.amount) + '</span>' +
         scoreHtml +
         res +
@@ -3116,8 +3143,8 @@
       document.getElementById('vSheetTitle').textContent = 'ဘောက်ချာ ပြင်/ဖျက် · No. ' + v.no;
       document.getElementById('vSheetSub').textContent = v.person + ' · အချိန် ' + v.time + ' · အကွက် ' + v.legs.length + ' · ငွေပေါင်း ' + fmt(voucherTotal(v)) + ' ကျပ်';
       document.getElementById('vSheetLegs').innerHTML = v.legs.map(function(l, li){
-        return '<div class="v-sheet-leg"><div class="v-leg">' + legLine(l) + '</div>' +
-          '<button type="button" class="leg-del-btn" data-leg-del="' + li + '" aria-label="ဒီ စာကြောင်း ဖျက်မည်">✕ ဖျက်</button></div>';
+        return '<div class="v-sheet-leg"><div class="v-leg">' + legLine(l, { short: true }) + '</div>' +
+          '<button type="button" class="leg-del-btn" data-leg-del="' + li + '" aria-label="ဒီ စာကြောင်း ဖျက်မည်">✕</button></div>';
       }).join('');
       disarmVoucherDelete();
       voucherOverlay.classList.add('open');
@@ -3131,6 +3158,16 @@
     /* တစ်ကြောင်းချင်း ဖျက် — sheet ထဲက ✕ ဖျက် ခလုတ် နှိပ်ရင် အဲ့ဒီ အကွက် တစ်ခုတည်းပဲ ပျက်တယ်။
        အကွက် ကုန်သွားရင် ဘောက်ချာ တစ်ခုလုံးပါ ဖျက်တယ် (ဘောက်ချာ ဖျက် ခလုတ်နဲ့ ပုံစံ အတူတူ) */
     document.getElementById('vSheetLegs').addEventListener('click', function(e){
+      /* v2.39 — စျေး chip ထိရင် အဲ့ စာကြောင်းရဲ့ စျေး ပြင် (စျေးတခုပဲ အဓိက — Pho Dec 6 08:29) */
+      var pr = e.target.closest('[data-vprice]');
+      if (pr){
+        var prow = pr.closest('.v-sheet-leg'); if (!prow) return;
+        var pdel = prow.querySelector('[data-leg-del]'); if (!pdel) return;
+        var pli = parseInt(pdel.dataset.legDel, 10);
+        if (isNaN(pli)) return;
+        openLegPriceSheet(voucherSheetIdx, pli);
+        return;
+      }
       var btn = e.target.closest('[data-leg-del]'); if (!btn) return;
       var v = vouchers[voucherSheetIdx]; if (!v) return;
       var li = parseInt(btn.dataset.legDel, 10);
@@ -3285,6 +3322,23 @@
     });
     /* v2.35 — စာကြောင်း ပြင် sheet wiring */
     document.getElementById('lePrice').addEventListener('input', function(){ fxPriceSync('lePrice'); });
+    /* v2.39 — စျေး ပြင် အကွက်လေး wiring: -/+ က ပြား ±5 ပဲ (မိန်း/လက္ခဏာ မထိ) */
+    document.getElementById('lpMinus').addEventListener('click', function(){ lpStep(-1); });
+    document.getElementById('lpPlus').addEventListener('click', function(){ lpStep(1); });
+    document.getElementById('lpCancel').addEventListener('click', closeLegPriceSheet);
+    document.getElementById('lpSave').addEventListener('click', function(){
+      var v = vouchers[legPriceCtx.vidx];
+      if (!v || !v.legs[legPriceCtx.lidx]){ closeLegPriceSheet(); return; }
+      var price = document.getElementById('lpPrice').value.trim();
+      if (!parseFxPrice(price)){ toast('စျေး မှားနေတယ်'); return; }
+      var vidx = legPriceCtx.vidx;
+      v.legs[legPriceCtx.lidx].price = price;
+      persist();
+      closeLegPriceSheet();
+      renderVouchers(); renderLedger(); renderPeople(); renderOverflow(); updateBadge(); renderDaily(); renderWeekly();
+      openVoucherSheet(vidx);
+      toast('ပြင်ပြီး');
+    });
     document.getElementById('leCancel').addEventListener('click', closeLegEditSheet);
     document.getElementById('leSave').addEventListener('click', function(){
       var v = vouchers[legEditCtx.vidx];
@@ -3304,21 +3358,6 @@
       if (ret && ret.kind === 'match' && ret.mid) openMatchSheet(ret.mid);
       else openPersonDaySheet(person, iso);
       toast('ပြင်ပြီး');
-    });
-    document.getElementById('voucherEdit').addEventListener('click', function(){
-      var v = vouchers[voucherSheetIdx];
-      if (!v){ closeVoucherSheet(); return; }
-      editingVoucher = { idx: voucherSheetIdx, no: v.no, person: v.person, date: v.date };
-      var hasP = false;
-      people.forEach(function(p){ if (p.name === v.person) hasP = true; });
-      if (hasP) boardPerson.value = v.person;
-      syncBoardPersonType();
-      boardInput.value = v.legs.map(legToBoardLine).join('\n');
-      disarmClear();
-      closeVoucherSheet();
-      showPage('board');
-      renderBoard();
-      toast('ပြင်ရန် ဘုတ်မှာ တင်ပြီး · No. ' + v.no);
     });
     document.getElementById('voucherDelete').addEventListener('click', function(){
       var v = vouchers[voucherSheetIdx];
@@ -4048,6 +4087,35 @@
       document.getElementById('legEditOverlay').classList.remove('open');
       legEditCtx = { vidx: -1, lidx: -1 };
       legEditReturn = null;
+    }
+
+    /* v2.39 — ဘောက်ချာ စာကြောင်း စျေး ပြင် အကွက်လေး (Pho Dec 6 08:39: -[3-50]+) */
+    var legPriceCtx = { vidx: -1, lidx: -1 };
+    function openLegPriceSheet(vidx, lidx){
+      var v = vouchers[vidx]; if (!v || !v.legs[lidx]) return;
+      var l = v.legs[lidx];
+      legPriceCtx = { vidx: vidx, lidx: lidx };
+      document.getElementById('lpSub').textContent = v.person + ' · ' + dateLabel(v.date || DEFAULT_DATE) + ' · ' + v.time;
+      document.getElementById('lpHead').innerHTML = '<div class="v-leg">' + legLine(l, { short: true }) + '</div>';
+      document.getElementById('lpPrice').value = l.price || '';
+      document.getElementById('legPriceOverlay').classList.add('open');
+      if (typeof lang === 'string' && lang === 'en') applyI18n();
+    }
+    function closeLegPriceSheet(){
+      document.getElementById('legPriceOverlay').classList.remove('open');
+      legPriceCtx = { vidx: -1, lidx: -1 };
+    }
+    function lpStep(dir){
+      var el = document.getElementById('lpPrice'); if (!el) return;
+      var p = parseFxPrice(el.value);
+      if (!p) return;
+      var prWasNull = (p.prar == null);
+      var pr = (prWasNull ? 0 : p.prar) + dir * 5;
+      if (pr < 0) pr = 0; if (pr > 95) pr = 95;
+      if (prWasNull && pr === 0) return;
+      if (p.sign === '=') p.sign = '+';
+      p.prar = pr;
+      el.value = buildFxPrice(p);
     }
 
     /* ================= fixtures / results / prices ================= */
