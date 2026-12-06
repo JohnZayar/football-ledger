@@ -564,6 +564,16 @@
       /* v2.34 — တစ်နေ့စာ sheet ပဲ scroll ရ (Pho Dec 5 23:48: စာရင်း အပြည့် မပေါ်/ဆွဲချမရ/ကပ်နေတယ်): sheet က viewport ထက် မကျော်, #pdList ပဲ scroll; AllTotal + hint + ပိတ်မည် အောက်မှာ အမြဲ မြင် */
       #personDayOverlay .sheet{ max-height:92dvh; display:flex; flex-direction:column; }
       #pdList{ flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+      /* v2.38 — ပွဲ စာရင်း sheet (Pho Dec 6 07:02: လည်ဂျာ ကတ် ထိရင် အဲ့ပွဲရဲ့ ထိုးသား အလိုက် စာရင်း): sheet က viewport ထက် မကျော်, #msList ပဲ scroll; ခေါင်းစီး + ပိတ်မည် အောက်မှာ အမြဲ မြင် */
+      #matchSheetOverlay .sheet{ max-height:92dvh; display:flex; flex-direction:column; }
+      #msList{ flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+      #msList .ms-leg{ flex:1; min-width:0; cursor:pointer; padding:7px 2px; border-bottom:1px solid var(--line); }
+      #msList .ms-leg:active{ background:var(--gold-soft); }
+      #msList .ms-leg-time{ color:var(--muted); font-size:12.5px; font-weight:700; }
+      #msList .ms-person{ font-size:16.5px; font-weight:800; margin:12px 0 2px; }
+      #msList .ms-person:first-child{ margin-top:0; }
+      #msList .ms-group-total{ margin:4px 0 10px; }
+      .ms-hint{ color:var(--muted); font-size:13.5px; text-align:center; margin:8px 0 10px; }
       /* v2.35 — စာကြောင်း ပြင် sheet (Pho Dec 6 00:03: ဖိပြင်): ဖတ်ရန်သာ စာကြောင်း ခေါင်းစီး */
       #leHead{ margin:2px 0 14px; }
       .date-pick{ display:flex; align-items:center; gap:8px; margin-bottom:6px; }
@@ -953,7 +963,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.37 · versionCode 48</div>
+        <div class="set-version">v2.38 · versionCode 49</div>
       </section>
     </main>
 
@@ -1219,6 +1229,19 @@
         <div class="pd-hint">AllTotal ကို နှိပ်ပြီး အနိုင်/အရှုံး/အကျန် အချုပ် ကြည့်ပါ</div>
         <div class="sheet-actions">
           <button class="close" id="pdClose">ပိတ်မည်</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======= ပွဲတစ်ပွဲရဲ့ ထိုးသား အလိုက် စာရင်း (v2.38) ======= -->
+    <div class="overlay" id="matchSheetOverlay" role="dialog" aria-modal="true" aria-label="ပွဲ စာရင်း">
+      <div class="sheet">
+        <h3 id="msTitle">ပွဲ စာရင်း</h3>
+        <div class="sheet-sub" id="msSub"></div>
+        <div id="msList"></div>
+        <div class="ms-hint">စုစုပေါင်း ကို နှိပ်ပြီး အနိုင်/အရှုံး/အကျန် အချုပ် ကြည့်ပါ</div>
+        <div class="sheet-actions">
+          <button class="close" id="msClose">ပိတ်မည်</button>
         </div>
       </div>
     </div>
@@ -2777,6 +2800,7 @@
     }
     /* v2.37 — ပွဲအကုန် ခလုတ် (in-memory; app ပြန်ဖွင့်ရင် OFF ပြန်ဖြစ်) */
     var ledgerShowAll = false;
+    var lastHiddenStarted = 0; /* v2.38 — နောက်ဆုံး render မှာ ဖျောက်ထားတဲ့ စကန်ပြီးပွဲ အရေအတွက် (timer နှိုင်းဖို့) */
     function setLedgerShowAll(on){
       ledgerShowAll = !!on;
       var b = document.getElementById('ledgerShowAll');
@@ -2796,6 +2820,7 @@
       if (!ledgerShowAll && currentDate === dateToIso(new Date())){
         dayMs = dayMs.filter(function(mt){ if (fixtureStarted(mt)){ hiddenStarted++; return false; } return true; });
       }
+      lastHiddenStarted = hiddenStarted;
       if (!dayMs.length){
         if (hiddenStarted > 0){
           ledgerMatches.innerHTML = '<div class="empty-note">ပွဲစကန်ပြီးပွဲတွေ ဖျောက်ထားတယ် · ပွဲအကုန် ကြည့်ရန် ခလုတ်နှိပ်</div>';
@@ -2851,7 +2876,7 @@
         var netOuTxt = ouNet > 0 ? 'G ' + (ouOver > ouUnder ? '↑' : '↓') + ' ' + plainAmt(ouNet) : '';
         var netStrip = (netBodyTxt || netOuTxt) ? '<div class="m-net"><span>' + netBodyTxt + '</span><span>' + netOuTxt + '</span></div>' : '';
         html +=
-        '<div class="match">' +
+        '<div class="match" data-mid="' + mt.id + '">' +
           '<div class="m-head"><span class="mh-time">' + esc(mt.time) + '</span>' +
             '<button type="button" class="mh-score" data-score="' + mt.id + '" aria-label="ဂိုးရလဒ် ထည့်ရန်">' + mt.scoreH + ' - ' + mt.scoreA + (mt.ft ? '<span class="ft-badge">FT</span>' : '') + '</button></div>' +
           '<span class="c-ou g-ouT">' + ouTop +
@@ -2877,7 +2902,22 @@
       if (sc) { openScoreSheet(sc.dataset.score); return; }
       var stepBtn = e.target.closest('[data-step]');
       if (stepBtn) { openPriceSheet(stepBtn.dataset.mid, stepBtn.dataset.step); return; }
+      /* v2.38 — ကတ် ကိုယ် ထိရင် အဲ့ပွဲရဲ့ ထိုးသား အလိုက် စာရင်း (score/price ခလုတ် မဟုတ်မှ) */
+      var card = e.target.closest('.match');
+      if (card && card.dataset.mid) openMatchSheet(card.dataset.mid);
     });
+    /* v2.38 — လည်ဂျာ auto-refresh (Pho Dec 6 06:43: v2.37 ဖျောက်တာ မှန်ပေမဲ့
+       renderLedger က tap မှ run လို့ အချိန်ကျော်လည်း မပျောက် — ခလုတ်နှိပ်မှ
+       ပျောက်သွားတာ): ၃၀ စက္ကန့် တစ်ခါ စစ် — ဒီနေ့ + ခလုတ် OFF + အသစ်
+       စကန်ပြီးပွဲ ရှိမှ renderLedger ပြန်ခေါ်; ဘာမှ မပြောင်းရင် မခေါ်
+       (tap/scroll မထိ). ည ၁၂ နာရီ ကျော်ရင် currentDate ကို auto မပြောင်း. */
+    setInterval(function(){
+      if (ledgerShowAll) return;
+      if (currentDate !== dateToIso(new Date())) return;
+      var n = 0;
+      dayMatches().forEach(function(mt){ if (fixtureStarted(mt)) n++; });
+      if (n !== lastHiddenStarted) renderLedger();
+    }, 30000);
 
     /* ================= price stepper sheet ================= */
     var priceOverlay = document.getElementById('priceOverlay');
@@ -3162,6 +3202,87 @@
     pdListEl.addEventListener('contextmenu', function(e){
       if (e.target.closest('.pd-leg')) e.preventDefault();
     });
+    /* v2.38 — ပွဲ စာရင်း: ✕ ဖျက် (ဘောက်ချာ sheet ပုံစံ အတိုင်း — အဲ့ဒီ
+       စာကြောင်း တစ်ခုတည်း ပျက်; စာကြောင်း ကုန်ရင် ဘောက်ချာ ပျက် +
+       ပြန်စဉ်; sheet ကတော့ ပွင့်လျက် ပြန်ဆွဲ) */
+    document.getElementById('msClose').addEventListener('click', closeMatchSheet);
+    document.getElementById('msList').addEventListener('click', function(e){
+      var btn = e.target.closest('[data-leg-del]');
+      if (btn){
+        var v = vouchers[parseInt(btn.dataset.vidx, 10)]; if (!v) return;
+        var li = parseInt(btn.dataset.legDel, 10);
+        if (isNaN(li) || li < 0 || li >= v.legs.length) return;
+        var mid = msMid;
+        v.legs.splice(li, 1);
+        if (!v.legs.length){
+          var no = v.no, vPerson = v.person, vDate = v.date;
+          var vidx = vouchers.indexOf(v);
+          vouchers.splice(vidx, 1);
+          if (editingVoucher && editingVoucher.no === no && editingVoucher.person === vPerson && editingVoucher.date === vDate) editingVoucher = null;
+          renumberVouchers();
+          if (editingVoucher){
+            var evNow3 = vouchers[editingVoucher.idx];
+            if (evNow3 && evNow3.person === editingVoucher.person && evNow3.date === editingVoucher.date) editingVoucher.no = evNow3.no;
+          }
+          persist();
+          renderVouchers(); renderLedger(); renderPeople(); renderOverflow(); updateBadge();
+          openMatchSheet(mid);
+          toast('ဘောက်ချာ ဖျက်ပြီး · No. ' + no);
+          return;
+        }
+        persist();
+        renderVouchers(); renderLedger(); renderPeople(); renderOverflow(); updateBadge();
+        openMatchSheet(mid);
+        toast('စာကြောင်း ဖျက်ပြီး');
+        return;
+      }
+      /* v2.38 CORRECTION — လူ အုပ်စုရဲ့ စုစုပေါင်း ထိရင် အဲ့လူရဲ့ အဲ့ပွဲရဲ့
+         အနိုင်/အရှုံး/အကျန် အချုပ် (ပွဲ စာရွက် ပွင့်လျက် — အချုပ် ပိတ်ရင်
+         စာရင်းဆီ ပြန်ရောက်) */
+      var tot = e.target.closest('[data-ms-group]');
+      if (tot){
+        var gi = parseInt(tot.dataset.msGroup, 10);
+        var groups = matchSheetLegs(msMid);
+        var g = groups[gi]; if (!g) return;
+        var mt = matchById(msMid);
+        openBreakdownSheet(g.person, mt ? mt.date : currentDate, g.legs.map(function(x){ return x.l; }));
+        return;
+      }
+      /* v2.38 CORRECTION — စာကြောင်း ထိရင် ဘောက်ချာ sheet (တစ်နေ့စာ စာရွက်လို အတိုင်း) */
+      if (msLpFired) return;
+      var el = e.target.closest('.ms-leg'); if (!el) return;
+      var idx = parseInt(el.dataset.vidx, 10);
+      if (isNaN(idx)) return;
+      closeMatchSheet();
+      openVoucherSheet(idx);
+    });
+    /* v2.38 — ပွဲ စာရင်း စာကြောင်း ကြာကြာ ဖိ (long-press) → စာကြောင်း ပြင်
+       sheet (v2.35 ပုံစံ အတိုင်း: 550ms, 10px ရွေ့ရင် ပယ်, msLpFired နဲ့
+       tap ပယ်). ပြင်ပြီး Save ရင် ပွဲ စာရင်း ပြန်ပွင့် (return-context). */
+    var msLpTimer = null, msLpFired = false, msLpX = 0, msLpY = 0;
+    var msListEl = document.getElementById('msList');
+    msListEl.addEventListener('pointerdown', function(e){
+      var row = e.target.closest('.ms-leg'); if (!row) return;
+      msLpX = e.clientX; msLpY = e.clientY; msLpFired = false;
+      var vidx = parseInt(row.dataset.vidx, 10);
+      var lidx = parseInt(row.dataset.leg, 10);
+      if (isNaN(vidx) || isNaN(lidx)) return;
+      clearTimeout(msLpTimer);
+      msLpTimer = setTimeout(function(){
+        msLpFired = true;
+        openLegEditSheet(vidx, lidx, { kind: 'match', mid: msMid });
+        setTimeout(function(){ msLpFired = false; }, 700);
+      }, 550);
+    });
+    msListEl.addEventListener('pointermove', function(e){
+      if (msLpTimer && (Math.abs(e.clientX - msLpX) > 10 || Math.abs(e.clientY - msLpY) > 10)) clearTimeout(msLpTimer);
+    });
+    ['pointerup','pointercancel'].forEach(function(ev){
+      msListEl.addEventListener(ev, function(){ clearTimeout(msLpTimer); });
+    });
+    msListEl.addEventListener('contextmenu', function(e){
+      if (e.target.closest('.ms-leg')) e.preventDefault();
+    });
     /* v2.35 — စာကြောင်း ပြင် sheet wiring */
     document.getElementById('lePrice').addEventListener('input', function(){ fxPriceSync('lePrice'); });
     document.getElementById('leCancel').addEventListener('click', closeLegEditSheet);
@@ -3174,12 +3295,14 @@
       if (!parseFxPrice(price)){ toast('စျေး မှားနေတယ်'); return; }
       if (!amtRaw || isNaN(amt) || amt <= 0){ toast('ငွေ မှားနေတယ်'); return; }
       var person = v.person, iso = v.date || DEFAULT_DATE;
+      var ret = legEditReturn;
       v.legs[legEditCtx.lidx].price = price;
       v.legs[legEditCtx.lidx].amount = amt;
       persist();
       closeLegEditSheet();
       renderVouchers(); renderLedger(); renderPeople(); renderOverflow(); updateBadge(); renderDaily(); renderWeekly();
-      openPersonDaySheet(person, iso);
+      if (ret && ret.kind === 'match' && ret.mid) openMatchSheet(ret.mid);
+      else openPersonDaySheet(person, iso);
       toast('ပြင်ပြီး');
     });
     document.getElementById('voucherEdit').addEventListener('click', function(){
@@ -3792,8 +3915,8 @@
       return { pct: pct, grossWins: gw, netWins: nw, grossLosses: gl, netLosses: nl,
                grossNet: gw + gl, netTotal: nw + nl };
     }
-    function openBreakdownSheet(person, iso){
-      var b = personDayBreakdown(person, iso);
+    function openBreakdownSheet(person, iso, legs){
+      var b = legs ? matchLegsBreakdown(person, legs) : personDayBreakdown(person, iso);
       document.getElementById('bdTitle').textContent = person + ' · အနိုင်/အရှုံး/အကျန်';
       document.getElementById('bdSub').textContent = dateLabel(iso) + ' · ကော်မရှင် ' + b.pct + '% · settle ပြီး ကွက်တွေသာ';
       var sgn = function(n){ return (n < 0 ? '-' : '+') + fmt(Math.abs(n)); };
@@ -3810,6 +3933,96 @@
       document.getElementById('breakdownOverlay').classList.remove('open');
     }
 
+    /* ================= ပွဲတစ်ပွဲရဲ့ ထိုးသား အလိုက် စာရင်း (v2.38) =================
+       Pho Dec 6 07:02: လည်ဂျာ ကတ် ထိရင် အဲ့ပွဲရဲ့ ထိုးသား အလိုက် စာရင်း
+       (ဘောက်ချာ အမှတ် မပြ — လူ တစ်ယောက်ချင်း အုပ်စု၊ အချိန် အစဉ်လိုက်) —
+       ဥပမာ 5.12.2026(စနေ) 7:30pm Che 3-0 Liv / MM: 1+35 Che 5000,
+       3+80 CheGover 5000 / Kz: 1+35 Liv 8500, 3-80 LivGunder 8000 /
+       Ss: Che gover 4500. ထိုးသား သီးသန့် (အကန်ဒိုင် မပါ); ledger person
+       filter နဲ့ မဆိုင် (လူ အကုန် ပြ); ဘယ် နေ့မဆို ရတယ် (ပွဲရဲ့ ကိုယ်
+       နေ့နဲ့ ယူ). စာကြောင်း တစ်ခုချင်း ကြာကြာ ဖိ → စာကြောင်း ပြင် sheet
+       (v2.35 အတိုင်း); ✕ ဖျက် → အဲ့ဒီ စာကြောင်း တစ်ခုတည်း ပျက်
+       (ဘောက်ချာ sheet ပုံစံ အတိုင်း). ပြင်တာ/ဖျက်တာ = တူညီတဲ့ leg ကို
+       တနေရာတည်း ပြင် (App တခုလုံး အတူတူ). */
+    var msMid = '';
+    function matchTeamAbbr(en){ return TEAM_CODE[en] || teamShort(en).replace(/[^A-Za-z]/g, '').slice(0, 3); }
+    /* v2.38 CORRECTION — ပွဲတစ်ပွဲမှာ လူ တစ်ယောက်ရဲ့ အနိုင်/အရှုံး/အကျန်:
+       personDayBreakdown နဲ့ တွက်နည်း အတူတူ (ကွက် တစ်ခုချင်း applyComm +
+       roundKyat, settle ပြီး ကွက်တွေသာ), ဒါပေမဲ့ အဲ့ပွဲရဲ့ ကွက်တွေပဲ.
+       personDayBreakdown ကို မထိ (byte-identical ထား). */
+    function matchLegsBreakdown(person, legs){
+      var pct = personCommPct(person);
+      var gw = 0, nw = 0, gl = 0, nl = 0;
+      legs.forEach(function(l){
+        var r = settleLeg(l);
+        if (r === null || r === 0) return;
+        if (r > 0){ gw += r; nw += roundKyat(applyComm(person, r)); }
+        else { gl += r; nl += roundKyat(applyComm(person, r)); }
+      });
+      return { pct: pct, grossWins: gw, netWins: nw, grossLosses: gl, netLosses: nl,
+               grossNet: gw + gl, netTotal: nw + nl };
+    }
+    function matchSheetLegs(mid){
+      var mt = matchById(mid); if (!mt) return [];
+      var iso = mt.date;
+      var list = vouchers.filter(function(v){ return (v.date || DEFAULT_DATE) === iso; });
+      function tkey(v){
+        var m = String(v.time || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+        if (!m) return 1440;
+        var h = parseInt(m[1], 10) % 12; if (/PM/i.test(m[3])) h += 12;
+        return h * 60 + parseInt(m[2], 10);
+      }
+      list = list.map(function(v, i){ return { v: v, i: i, t: tkey(v) }; })
+        .sort(function(a, b){ return (a.t - b.t) || (a.i - b.i); })
+        .map(function(x){ return x.v; });
+      var groups = [], byPerson = {};
+      list.forEach(function(v){
+        if (isHedgePerson(v.person)) return;
+        v.legs.forEach(function(l){
+          if (l.matchId !== mid) return;
+          if (!byPerson[v.person]){ byPerson[v.person] = []; groups.push({ person: v.person, legs: byPerson[v.person] }); }
+          byPerson[v.person].push({ v: v, l: l });
+        });
+      });
+      return groups;
+    }
+    function openMatchSheet(mid){
+      var mt = matchById(mid); if (!mt) return;
+      msMid = mid;
+      var abbrH = matchTeamAbbr(mt.home), abbrA = matchTeamAbbr(mt.away);
+      document.getElementById('msTitle').innerHTML = esc(abbrH) + ' ' + mt.scoreH + '-' + mt.scoreA + ' ' + esc(abbrA) + (mt.ft ? ' <span class="ft-badge">FT</span>' : '');
+      document.getElementById('msSub').textContent = dateLabel(mt.date) + ' · ' + mt.time;
+      var groups = matchSheetLegs(mid);
+      var html = '';
+      if (!groups.length){
+        html = '<div class="empty-note">ဒီ ပွဲမှာ ဘောက်ချာ မရှိသေးပါ</div>';
+      } else {
+        groups.forEach(function(g, gi){
+          html += '<div class="ms-person">' + esc(g.person) + '</div>';
+          g.legs.forEach(function(x){
+            var vidx = vouchers.indexOf(x.v);
+            var li = x.v.legs.indexOf(x.l);
+            html += '<div class="v-sheet-leg"><div class="ms-leg" data-vidx="' + vidx + '" data-leg="' + li + '">' +
+              '<div class="ms-leg-time">' + esc(x.v.time) + '</div>' +
+              '<div class="v-leg">' + legLine(x.l) + '</div>' +
+            '</div>' +
+            '<button type="button" class="leg-del-btn" data-leg-del="' + li + '" data-vidx="' + vidx + '" aria-label="ဒီ စာကြောင်း ဖျက်မည်">✕ ဖျက်</button></div>';
+          });
+          /* v2.38 CORRECTION — လူ တစ်ယောက်ချင်းစီရဲ့ အဲ့ပွဲရဲ့ စုစုပေါင်း
+             (သူ့ ကိုယ် အဖြေ — AllTotal စည်းကမ်း အတိုင်း); ထိရင် အချုပ် ပွင့် */
+          var gb = matchLegsBreakdown(g.person, g.legs.map(function(x){ return x.l; }));
+          html += '<div class="sum-row total sum-tap ms-group-total" data-ms-group="' + gi + '"><span class="s-name">စုစုပေါင်း</span><span class="s-val">' + signedHtml(gb.netTotal) + ' <span class="sum-chev">›</span></span></div>';
+        });
+      }
+      document.getElementById('msList').innerHTML = html;
+      document.getElementById('matchSheetOverlay').classList.add('open');
+      if (typeof lang === 'string' && lang === 'en') applyI18n();
+    }
+    function closeMatchSheet(){
+      document.getElementById('matchSheetOverlay').classList.remove('open');
+      msMid = '';
+    }
+
     /* ================= တစ်နေ့စာ စာကြောင်း ပြင် (v2.35) =================
        Pho Dec 6 00:03: "ဒီစာရင်းကိုဖိပြင်ထည့်ပေးပါ။ စျေးမှားတာတွေ
        ဘာတွေပြင်လို့ရအောင် တနေရာပြင် အကုန်ပြောင်း" — long-press a leg
@@ -3817,10 +4030,12 @@
        Only the leg changes (team/fixture/market/pick untouched); the
        leg price is a plain string, re-settled live everywhere. */
     var legEditCtx = { vidx: -1, lidx: -1 };
-    function openLegEditSheet(vidx, lidx){
+    var legEditReturn = null; /* v2.38 — စာကြောင်း ပြင် ပြီးရင် ပြန်ဖွင့်ရမယ့် sheet ({kind:'match', mid} / null = person-day, v2.35 အတိုင်း) */
+    function openLegEditSheet(vidx, lidx, ret){
       var v = vouchers[vidx]; if (!v || !v.legs[lidx]) return;
       var l = v.legs[lidx];
       legEditCtx = { vidx: vidx, lidx: lidx };
+      legEditReturn = ret || null;
       document.getElementById('leSub').textContent = v.person + ' · ' + dateLabel(v.date || DEFAULT_DATE) + ' · ' + v.time;
       document.getElementById('leHead').innerHTML = '<div class="v-leg">' + legLine(l) + '</div>';
       document.getElementById('lePrice').value = l.price || '';
@@ -3832,6 +4047,7 @@
     function closeLegEditSheet(){
       document.getElementById('legEditOverlay').classList.remove('open');
       legEditCtx = { vidx: -1, lidx: -1 };
+      legEditReturn = null;
     }
 
     /* ================= fixtures / results / prices ================= */
