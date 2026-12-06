@@ -709,6 +709,18 @@
       .set-btn:active{ background:var(--gold-soft); }
       .set-btn.danger{ border-color:var(--red); background:var(--red-soft); color:var(--red); }
       .set-version{ text-align:center; color:var(--muted); font-size:12.5px; font-weight:600; margin-top:10px; }
+      /* v2.45 — အသင်း အမည် ထည့်/ပြင် (Pho Dec 6 20:00): Board အနီလိုင်း ခလုတ် + Settings စာရင်း */
+      .board-addteam{ display:none; width:100%; margin-top:9px; border:1.5px solid var(--board-line); border-radius:12px; min-height:2.9rem; background:#1d2a3a; color:#f5b301; font-size:16.5px; font-weight:800; }
+      .board-addteam.show{ display:block; }
+      .board-addteam:active{ background:#2a3d55; }
+      #teamNamesList{ padding:4px 12px 10px; }
+      .tn-row{ display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px dashed var(--line); }
+      .tn-row:last-child{ border-bottom:none; }
+      .tn-name{ flex:1; min-width:0; font-weight:700; font-size:15px; }
+      .tn-sub{ color:var(--muted); font-weight:600; font-size:13.5px; }
+      .tn-btn{ flex:none; border:1.5px solid var(--line); background:var(--chip); color:var(--ink); border-radius:9px; font-weight:800; font-size:13.5px; padding:4px 12px; min-height:2.1rem; }
+      .tn-btn.danger{ border-color:var(--red); background:var(--red-soft); color:var(--red); }
+      .tn-empty{ color:var(--muted); font-size:14px; padding:6px 0; }
       .pin-input{ letter-spacing:8px; text-align:center; font-size:21px !important; font-weight:800; }
 
       .toast{
@@ -829,6 +841,7 @@
             <textarea id="boardInput" rows="7" spellcheck="false" aria-label="စာရင်း ရိုက်ထည့်ရန် ဘုတ်"></textarea>
           </div>
           <div class="board-count" id="boardCount"></div>
+          <button class="board-addteam" id="boardAddTeam" type="button">＋ အသင်းထည့်</button>
           <div class="board-actions">
             <button class="clear-btn" id="boardClear" aria-label="ဖျက်မည်" title="ဖျက်မည်"></button>
             <button class="paste-btn" id="boardPaste" aria-label="Paste ချရန်">
@@ -985,7 +998,14 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.42 · versionCode 53</div>
+        <div class="set-card">
+          <div class="set-row">
+            <span class="set-label">အသင်းအမည်များ</span>
+            <button class="set-btn" id="teamNamesAdd">＋ ထည့်မည်</button>
+          </div>
+          <div id="teamNamesList"></div>
+        </div>
+        <div class="set-version">v2.46 · versionCode 57</div>
       </section>
     </main>
 
@@ -1330,6 +1350,29 @@
         <div class="sheet-actions">
           <button class="close" id="lpCancel">ပိတ်မည်</button>
           <button class="done" id="lpSave">သိမ်းမည်</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======= အသင်း အမည် ထည့်/ပြင် အကွက်လေး (v2.45, Pho Dec 6 20:00) ======= -->
+    <div class="overlay" id="teamNameOverlay" role="dialog" aria-modal="true" aria-label="အသင်း အမည် ထည့်ရန်">
+      <div class="sheet">
+        <h3 id="tnTitle">အသင်း အမည် ထည့်ရန်</h3>
+        <div class="field">
+          <label for="tnEn">အသင်း အမည် (English) *</label>
+          <input id="tnEn" type="text" autocomplete="off" placeholder="New Team FC" />
+        </div>
+        <div class="field">
+          <label for="tnMm">မြန်မာ အမည်</label>
+          <input id="tnMm" type="text" autocomplete="off" placeholder="နယူးတင်း" />
+        </div>
+        <div class="field">
+          <label for="tnCode">TV ကုဒ်</label>
+          <input id="tnCode" type="text" autocomplete="off" placeholder="NTF" />
+        </div>
+        <div class="sheet-actions">
+          <button class="close" id="tnCancel">ပိတ်မည်</button>
+          <button class="done" id="tnSave">သိမ်းမည်</button>
         </div>
       </div>
     </div>
@@ -1846,12 +1889,12 @@
          workspace မှာ လုံးဝ မရှိ (VfL Bochum လဲ မရှိ) မို့ မထည့်ထား. LEV ကို
          Levante ရော Bayer Leverkusen ရော သုံးတယ် (TV အတိုင်း, team name key
          မို့ collision မရှိ). */
-      'Atalanta':'ATA', 'Bologna':'BOL', 'Cagliari':'CAG', 'Como':'COM',
+      'Atalanta':'Ata', 'Bologna':'BOL', 'Cagliari':'CAG', 'Como':'COM',
       'Cremonese':'CRE', 'Fiorentina':'FIO', 'Genoa':'GEN', 'Inter Milan':'INT',
       'Juventus':'JUV', 'Lazio':'LAZ', 'Lecce':'LEC', 'AC Milan':'MIL',
       'Napoli':'NAP', 'Parma':'PAR', 'Pisa':'PIS', 'Roma':'ROM',
       'Sassuolo':'SAS', 'Torino':'TOR', 'Udinese':'UDI', 'Verona':'VER',
-      'Alaves':'ALA', 'Athletic Bilbao':'ATH', 'Atletico Madrid':'ATM', 'Barcelona':'BAR',
+      'Alaves':'ALA', 'Athletic Bilbao':'ATH', 'Atletico Madrid':'Atico', 'Barcelona':'BAR',
       'Real Betis':'BET', 'Celta Vigo':'CEL', 'Elche':'ELC', 'Espanyol':'ESP',
       'Getafe':'GET', 'Girona':'GIR', 'Levante':'LEV', 'Mallorca':'MLL',
       'Osasuna':'OSA', 'Oviedo':'OVI', 'Rayo Vallecano':'RAY', 'Real Madrid':'RMA',
@@ -1862,9 +1905,23 @@
       'RB Leipzig':'RBL', 'Bayer Leverkusen':'LEV', 'Mainz':'M05', 'FC St. Pauli':'STP',
       'Union Berlin':'FCU', 'Werder Bremen':'SVW', 'Wolfsburg':'WOB'
     };
+    /* v2.45 — built-in TV codes snapshot: user-taught codes overlay
+       TEAM_CODE (applyUserTeamCodes) and a user-code delete restores the
+       built-in value instead of leaving a stale one. */
+    var TEAM_CODE_BUILTIN = {};
+    Object.keys(TEAM_CODE).forEach(function(k){ TEAM_CODE_BUILTIN[k] = TEAM_CODE[k]; });
     function teamShort(en){
       if (!en) return '';
       en = canonTeam(en);
+      /* v2.45 — a user-taught TV code wins (Pho Dec 6 20:00). Built-in
+         TV codes do NOT flow through teamShort (they live in TEAM_CODE
+         for the net strip / match sheet only), so this only fires for
+         user-added records. typeof-guard: teamShort is also exercised
+         in verify contexts without userTeamNames. */
+      if (typeof userTeamNames !== 'undefined'){
+        var utn = userTeamNames[en];
+        if (utn && typeof utn.code === 'string' && utn.code) return utn.code;
+      }
       if (TEAM_SHORT[en]) return TEAM_SHORT[en];
       var s = String(en);
       s = s.replace(/\s*\([^)]*\)\s*$/, '');
@@ -1956,6 +2013,15 @@
         if (typeof rec.mm === 'string' && rec.mm) TEAM_MM[en] = rec.mm;
       });
     }
+    /* v2.45 — built-in alias snapshot (before any user-taught name
+       merges): deleting a user record restores exactly these, so a
+       built-in team edited-then-deleted keeps resolving. */
+    var ALIASES_BUILTIN = {};
+    Object.keys(ALIASES).forEach(function(k){ ALIASES_BUILTIN[k] = ALIASES[k]; });
+    var ALIASES_LC_BUILTIN = {};
+    Object.keys(ALIASES_LC).forEach(function(k){ ALIASES_LC_BUILTIN[k] = ALIASES_LC[k]; });
+    var TEAM_MM_BUILTIN = {};
+    Object.keys(TEAM_MM).forEach(function(k){ TEAM_MM_BUILTIN[k] = TEAM_MM[k]; });
     applyUserTeamNames(); /* v2.13 — taught names first, so canonTeam() below resolves them */
     matches.forEach(function(mt){
       /* သိမ်းထားတဲ့ နာမည် မြန်မာလို ဖြစ်နေရင် မူရင်း English ပြန်ပြောင်း (မြန်မာ စာသားကို alias အဖြစ် သိမ်းထား) */
@@ -1972,6 +2038,81 @@
     });
     applyUserTeamNames(); /* v2.13 — stored names win over fixture-carried ones */
     buildAliasesNorm(); /* v2.23 — separator-normalised alias lookup */
+    /* v2.45 — user-taught TV codes overlay TEAM_CODE (user wins over
+       built-in, same precedence as taught names). Rebuilds from the
+       built-in snapshot each time, so deleting a user code restores the
+       built-in code instead of leaving a stale value. */
+    function applyUserTeamCodes(){
+      Object.keys(TEAM_CODE).forEach(function(k){ delete TEAM_CODE[k]; });
+      Object.keys(TEAM_CODE_BUILTIN).forEach(function(k){ TEAM_CODE[k] = TEAM_CODE_BUILTIN[k]; });
+      Object.keys(userTeamNames).forEach(function(en){
+        var rec = userTeamNames[en];
+        if (rec && typeof rec === 'object' && typeof rec.code === 'string' && rec.code) TEAM_CODE[en] = rec.code;
+      });
+    }
+    applyUserTeamCodes(); /* v2.45 — load-time merge of stored user codes */
+    /* v2.45 — in-app add-team-name save path (Pho Dec 6 20:00: buyers keep
+       sending unknown-team errors — add the name on the spot, app-wide).
+       A name that already resolves is treated as EDITING that team's
+       record (no duplicate). mm optional (empty = keep the existing
+       display name); code optional TV code stored on the userTeamNames
+       record (old records without code keep working; empty code on edit
+       clears it). Persists + re-merges + re-checks the Board via the
+       caller (renderBoard). */
+    function saveUserTeamName(en, mm, code){
+      en = String(en || '').trim();
+      if (!en) return false;
+      var canon = resolveTeamName(en) || en;
+      mm = mm ? String(mm).trim() : '';
+      code = code ? String(code).trim() : '';
+      if (mm) teachTeamName(canon, mm);
+      else registerTeam(canon, '');
+      var rec = userTeamNames[canon];
+      if (!rec || typeof rec !== 'object'){ rec = userTeamNames[canon] = { mm: '', aliases: [] }; }
+      if (!Array.isArray(rec.aliases)) rec.aliases = [];
+      if (typeof rec.mm !== 'string') rec.mm = '';
+      if (code) rec.code = code; else delete rec.code;
+      applyUserTeamCodes();
+      persist();
+      applyUserTeamNames();
+      buildAliasesNorm();
+      return true;
+    }
+    /* v2.45 — delete a user-taught team name. Fixtures/vouchers that
+       already use it keep their stored English name (only future Board
+       typing stops resolving it). Alias keys the record contributed are
+       removed (built-in ones restored to their built-in target); the
+       norm map is rebuilt from the current ALIASES. */
+    function deleteUserTeamName(en){
+      en = String(en || '').trim();
+      if (!en) return false;
+      var canon = resolveTeamName(en) || en;
+      var rec = userTeamNames[canon];
+      if (!rec || typeof rec !== 'object') return false;
+      delete userTeamNames[canon];
+      var keys = [canon.toLowerCase()];
+      if (typeof rec.mm === 'string' && rec.mm) keys.push(rec.mm);
+      if (Array.isArray(rec.aliases)) keys = keys.concat(rec.aliases);
+      keys.forEach(function(k){
+        if (!k) return;
+        if (ALIASES[k] === canon){
+          if (k in ALIASES_BUILTIN) ALIASES[k] = ALIASES_BUILTIN[k];
+          else delete ALIASES[k];
+        }
+        var lk = String(k).toLowerCase();
+        if (ALIASES_LC[lk] === canon){
+          if (lk in ALIASES_LC_BUILTIN) ALIASES_LC[lk] = ALIASES_LC_BUILTIN[lk];
+          else delete ALIASES_LC[lk];
+        }
+      });
+      if (canon in TEAM_MM_BUILTIN) TEAM_MM[canon] = TEAM_MM_BUILTIN[canon];
+      else if (TEAM_MM[canon] === rec.mm) delete TEAM_MM[canon];
+      Object.keys(ALIASES_NORM).forEach(function(k){ delete ALIASES_NORM[k]; });
+      buildAliasesNorm();
+      applyUserTeamCodes();
+      persist();
+      return true;
+    }
     function matchById(id){ for (var i=0;i<matches.length;i++) if (matches[i].id===id) return matches[i]; return null; }
     /* ဘော်ဒီ အကွက်ရဲ့ ထိရောက်တဲ့ အခြမ်း — သိမ်းထားတဲ့ leg.pick ကို မယုံဘဲ ပွဲစဉ်ရဲ့ လက်ရှိ အိမ်/အဝေး နဲ့
        အသင်း နံမည် (leg.teamEn) ကနေ ပြတိုင်း ပြန်တွက်တယ် (ပွဲစဉ် အိမ်/အဝေး ပြင်ရင် အဟောင်း အကွက်တွေပါ လိုက်မှန်တယ်)။
@@ -2099,7 +2240,11 @@
         if (r === null) return null;
         sum += roundKyat(applyComm(v.person, r)); /* တစ်ကွက်ချင်း အဝိုင်းပြီး ပေါင်း */
       }
-      return sum;
+      /* v2.43 — အကန်ဒိုင် ဘောက်ချာ = ဒိုင်ရဲ့ ရလဒ် (Pho Dec 6, H01): settleLeg က
+         ကိုယ် (Pho) ထိုးထားတဲ့ ဘက် ရလဒ် (r = ကိုယ့် raw) မို့ applyComm(r) က ကိုယ့်
+         net; ဒိုင် net = −ကိုယ့် net. ဘောက်ချာ အနိုင်/အရှုံး က ဒိုင်ဘက် ပြတယ်
+         (ဒိုင် နိုင် → အနိုင် +, ဒိုင် ရှုံး → အရှုံး −). ထိုးသား မထိ. */
+      return isHedgePerson(v.person) ? -sum : sum;
     }
     function voucherTotal(v){
       var s = 0; for (var i=0;i<v.legs.length;i++) s += v.legs[i].amount; return s;
@@ -2143,6 +2288,7 @@
     var boardBackdrop = document.getElementById('boardBackdrop');
     var boardCount = document.getElementById('boardCount');
     var boardSave = document.getElementById('boardSave');
+    var boardAddTeamBtn = document.getElementById('boardAddTeam'); /* v2.45 — အသင်း ထည့် ခလုတ် */
     var boardClear = document.getElementById('boardClear');
     var boardPerson = document.getElementById('boardPerson');
     var clearArmed = false, clearArmTimer = null;
@@ -2181,7 +2327,9 @@
        LONGEST-FIRST (sort added in v2.27 — 'gold over'/'g over' MUST be
        tried before 'over', else 'over' eats the tail and leaves 'gold'/'g'):
        OVER 'gold over','gold up','g over','g up','g p'; UNDER 'gold under',
-       'g under'. Bare 'ပေါ်' sits in OU_OVER_WORD (NOT the KW list): the
+       'gold down','g under','go down','g down','g out'. v2.46 (Pho Dec 6 20:24, 'G.Down'
+       screenshot): the two-word UNDER forms were missing, so 'G.Down' - normBoardLine turns
+       '.' into a space - never stripped. Bare 'ပေါ်' sits in OU_OVER_WORD (NOT the KW list): the
        KW list would eat the tail of 'ဗန်စပေါ်'/'ဘူဆာစပေါ်' (Vanspor/
        Bursaspor body lines) — the word boundary protects them, while
        'Chelsea ပေါ်' and a bare 'ပေါ်' goal-only line still strip. The
@@ -2189,7 +2337,7 @@
        never swallow 'စုံပေါ်'/'အပေါ်စုံ'. */
     var OU_OVER_WORD = ['gold over','gold up','g over','go up','g up','over','ပေါ်','g p']
       .sort(function(a,b){ return b.length - a.length; });
-    var OU_UNDER_WORD = ['gold under','g under','g out','gdown','under']
+    var OU_UNDER_WORD = ['gold under','gold down','g under','go down','g down','g out','gdown','under']
       .sort(function(a,b){ return b.length - a.length; });
     /* v2.23 — BOTH keywords (Pho Dec 5, corrected twice): 'စုံပေါ်'/'ပေါ်စုံ'
        (and the အ-forms 'စုံအပေါ်'/'အပေါ်စုံ' — Pho's own 'မန်ယူအပေါ်စုံ')
@@ -2251,14 +2399,20 @@
     }
     /* v2.23 — plain-word keyword strip (over/under/go up/gdown): match at
        the end AND on a word boundary (space before, or the whole rest), so
-       a team name ending in the word (Hannover) is NOT eaten. */
+       a team name ending in the word (Hannover) is NOT eaten.
+       v2.45 — boundary is now SPACE *or* DIGIT (Pho Dec 6 20:00:
+       'Fulham3000gdown 3000' must parse like 'Fulham 3000 gdown3000').
+       Team names never contain digits, so a LETTER before the keyword
+       still blocks the strip (Hannover / Vanspor / Bursaspor safe); the
+       combined-line fallback then splits 'Fulham3000' into team + body
+       amount. */
     function stripKwWord(rest, kws){
       var lower = rest.toLowerCase();
       for (var i=0;i<kws.length;i++){
         var kw = kws[i].toLowerCase();
         if (lower.endsWith(kw)){
           var at = rest.length - kws[i].length;
-          if (at === 0 || /\s/.test(rest.charAt(at-1))) return rest.slice(0, at).trim();
+          if (at === 0 || /[\s\d]/.test(rest.charAt(at-1))) return rest.slice(0, at).trim();
         }
       }
       return null;
@@ -2374,10 +2528,12 @@
       var rawLines = boardInput.value.split('\n');
       var parsed = boardLines();
       var html = '', n = 0, total = 0, bad = 0;
+      var firstUnknown = ''; /* v2.45 — first red line whose team is unknown (sheet prefill) */
       for (var i=0;i<rawLines.length;i++){
         var p = parsed[i];
         if (rawLines[i].trim() === '') { html += '<div class="ln-empty">&nbsp;</div>'; continue; }
         n++; if (p) { total += (p.amount || 0) + (p.bodyAmount || 0); if (!p.valid) bad++; }
+        if (p && !p.valid && !p.teamEn && p.teamRaw && !firstUnknown) firstUnknown = p.teamRaw.replace(/\d+$/, '').trim();
         html += '<div class="' + (p && p.valid ? 'ln-ok' : 'ln-bad') + '">' + (esc(rawLines[i]) || '&nbsp;') + '</div>';
       }
       boardBackdrop.innerHTML = html;
@@ -2389,6 +2545,10 @@
       boardSave.disabled = !(n > 0 && bad === 0);
       boardClear.disabled = boardInput.value.trim() === '';
       if (boardClear.disabled) disarmClear();
+      /* v2.45 — အနီ လိုင်း ရှိရင် အသင်း ထည့် ခလုတ် ပြ (backdrop က
+         pointer-events:none မို့ လိုင်း ကိုယ်၌ နှိပ် မရဘူး — ခလုတ် သီးခြား) */
+      boardAddTeamBtn.classList.toggle('show', bad > 0);
+      boardAddTeamBtn.dataset.team = firstUnknown;
     }
     boardInput.addEventListener('input', function(){ disarmClear(); renderBoard(); });
     /* ======= Board autocomplete (v2.29, Pho Dec 5 19:38; strip v2.30, Pho Dec 5 20:48) — ရိုက်တာနဲ့ အကြံပြုစာရင်း =======
@@ -3745,7 +3905,9 @@
         if (order.indexOf(v.person) === -1){ order.push(v.person); totals[v.person] = 0; }
         totals[v.person] += sum;
       });
-      return order.map(function(name){ return [name, totals[name]]; });
+      /* v2.43 — အကန်ဒိုင် အတန်း = ဒိုင်ရဲ့ ရလဒ် (Pho Dec 6, H01): applyComm(r) က
+         ကိုယ့် net (r = ကိုယ့် raw) မို့ ဒိုင် net = −ကိုယ့် net. ထိုးသား မထိ. */
+      return order.map(function(name){ return [name, isHedgePerson(name) ? -totals[name] : totals[name]]; });
     }
     /* v2.15 — အချုပ် sign (Pho Dec 4 14:29 — v2.14 ပြင်တာ: အတန်းတွေ လှန်တာ မှား):
        အတန်းတစ်ခုချင်း = အဲ့ လူ ကိုယ်တိုင် ရလဒ် (dailySummary အတိုင်း၊ မလှန်ဘူး):
@@ -3786,7 +3948,13 @@
        ကျန်% နှုတ်) က ကိုယ့်ဘက် ကော်မရှင် (ရှုံးရင် ပေး% ပြန်ပေး) နဲ့ မတူလို့.
        ဥပမာ အကန် 10,000 နိုင် (1.5%): အတန်း +9,650, ကိုယ် -9,850 (မဟုတ်
        -9,650). view အတိုင်း စစ်တယ် (bettor/hedge/all) — All မှာ နှစ်ဘက်
-       ပေါင်းတယ်. settle မဖြစ်သေးတဲ့ ကွက် (null) ကို ကျော်တယ်. */
+       ပေါင်းတယ်. settle မဖြစ်သေးတဲ့ ကွက် (null) ကို ကျော်တယ်.
+       v2.43 CORRECTION (Pho Dec 6, H01) — v2.24 ရဲ့ အကန် ကွက် မှားနေတယ်:
+       settleLeg က ကိုယ် (Pho) ထိုးထားတဲ့ ဘက် ရလဒ် (r = ကိုယ့် raw) မို့
+       applyHedgeComm(r) = applyComm(-r) က ဒိုင်ကို ထိုးသားလို တွက်တာ
+       (ကျန်%/ပေး% ပြောင်းပြန်) — ကိုယ့် net မဟုတ်. ကိုယ့် net = applyComm(r)
+       (အတန်း = ဒိုင် net = −applyComm(r) မို့ Total = −sum(rows) အမြဲ တန်တယ်,
+       view အကုန်). applyHedgeComm ကို ဒီကနေ မသုံးတော့ဘူး. */
     function phoDailyTotal(iso){
       var t = 0;
       vouchers.forEach(function(v){
@@ -3797,7 +3965,7 @@
         for (var i=0;i<v.legs.length;i++){
           var r = settleLeg(v.legs[i]);
           if (r === null) continue;
-          t += roundKyat(isH ? applyHedgeComm(v.person, r) : -applyComm(v.person, r));
+          t += roundKyat(isH ? applyComm(v.person, r) : -applyComm(v.person, r));
         }
       });
       return t;
@@ -4003,6 +4171,13 @@
           else { gl += r; nl += roundKyat(applyComm(person, r)); }
         }
       });
+      /* v2.43 — အကန်ဒိုင် = ဒိုင်ရဲ့ အနိုင်/အရှုံး (Pho Dec 6, H01): အထက်က gw/nw/gl/nl က
+         ကိုယ့် (Pho) ဘက်; ဒိုင် ဘက် = အနိုင်↔အရှုံး လှန် (net ရော gross ရော) —
+         ဒိုင် net = −ကိုယ့် net မို့ လှန်ရုံနဲ့ တန်တယ် (ကော်မရှင် ပြန်တွက်စရာ မလို). */
+      if (isHedgePerson(person)){
+        return { pct: pct, grossWins: -gl, netWins: -nl, grossLosses: -gw, netLosses: -nw,
+                 grossNet: -(gw + gl), netTotal: -(nw + nl) };
+      }
       return { pct: pct, grossWins: gw, netWins: nw, grossLosses: gl, netLosses: nl,
                grossNet: gw + gl, netTotal: nw + nl };
     }
@@ -4052,6 +4227,12 @@
         if (r > 0){ gw += r; nw += roundKyat(applyComm(person, r)); }
         else { gl += r; nl += roundKyat(applyComm(person, r)); }
       });
+      /* v2.43 — အကန်ဒိုင် = ဒိုင်ရဲ့ အနိုင်/အရှုံး (Pho Dec 6, H01): personDayBreakdown
+         အတိုင်း အနိုင်↔အရှုံး လှန် (ဒိုင် net = −ကိုယ့် net). */
+      if (isHedgePerson(person)){
+        return { pct: pct, grossWins: -gl, netWins: -nl, grossLosses: -gw, netLosses: -nw,
+                 grossNet: -(gw + gl), netTotal: -(nw + nl) };
+      }
       return { pct: pct, grossWins: gw, netWins: nw, grossLosses: gl, netLosses: nl,
                grossNet: gw + gl, netTotal: nw + nl };
     }
@@ -4697,7 +4878,77 @@
       document.getElementById('langEn').classList.toggle('on', lang === 'en');
       document.getElementById('shortOff').classList.toggle('on', !shortAmt);
       document.getElementById('shortOn').classList.toggle('on', shortAmt);
+      renderTeamNamesList(); /* v2.45 — အသင်း အမည် စာရင်း */
     }
+    /* ================= v2.45 — အသင်း အမည် ထည့်/ပြင် (Pho Dec 6 20:00) =================
+       One sheet + one Settings list; reuses .overlay/.sheet/.field/
+       .sheet-actions. Saving re-renders every page (same full set as
+       setLang/setShortAmt) so the name resolves everywhere at once. */
+    var teamSheetEditEn = null; /* null = add new; else the canonical en being edited */
+    function openTeamNameSheet(prefillEn){
+      teamSheetEditEn = null;
+      document.getElementById('tnTitle').textContent = 'အသင်း အမည် ထည့်ရန်';
+      document.getElementById('tnEn').value = prefillEn || '';
+      document.getElementById('tnMm').value = '';
+      document.getElementById('tnCode').value = '';
+      document.getElementById('teamNameOverlay').classList.add('open');
+    }
+    function openTeamNameSheetEdit(en){
+      var rec = userTeamNames[en] || {};
+      teamSheetEditEn = en;
+      document.getElementById('tnTitle').textContent = 'အသင်း အမည် ပြင်';
+      document.getElementById('tnEn').value = en;
+      document.getElementById('tnMm').value = rec.mm || '';
+      document.getElementById('tnCode').value = rec.code || '';
+      document.getElementById('teamNameOverlay').classList.add('open');
+    }
+    function renderTeamNamesList(){
+      var el = document.getElementById('teamNamesList');
+      if (!el) return;
+      var keys = Object.keys(userTeamNames).sort();
+      if (!keys.length){ el.innerHTML = '<div class="tn-empty">အသင်း အသစ် မရှိသေးပါ</div>'; return; }
+      el.innerHTML = keys.map(function(en){
+        var rec = userTeamNames[en] || {};
+        var sub = [];
+        if (rec.mm) sub.push(rec.mm);
+        if (rec.code) sub.push('[' + rec.code + ']');
+        return '<div class="tn-row"><span class="tn-name">' + esc(en) +
+          (sub.length ? ' <span class="tn-sub">' + esc(sub.join(' · ')) + '</span>' : '') + '</span>' +
+          '<button class="tn-btn" type="button" data-tn-edit="' + esc(en) + '">ပြင်</button>' +
+          '<button class="tn-btn danger" type="button" data-tn-del="' + esc(en) + '">ဖျက်</button></div>';
+      }).join('');
+    }
+    function refreshAllAfterTeamName(){
+      renderBoard(); renderLimite(); renderLedger(); renderVouchers(); renderPeople();
+      renderOverflow(); renderDaily(); renderWeekly(); renderFixtures(); updateBadge();
+      renderSettings();
+    }
+    document.getElementById('tnCancel').addEventListener('click', function(){ document.getElementById('teamNameOverlay').classList.remove('open'); });
+    document.getElementById('tnSave').addEventListener('click', function(){
+      var en = document.getElementById('tnEn').value.trim();
+      var mm = document.getElementById('tnMm').value.trim();
+      var code = document.getElementById('tnCode').value.trim();
+      if (!en){ toast('အသင်း အမည် (English) ထည့်ပါ'); return; }
+      if (teamSheetEditEn && teamSheetEditEn !== (resolveTeamName(en) || en)) deleteUserTeamName(teamSheetEditEn);
+      if (!saveUserTeamName(en, mm, code)){ toast('အသင်း အမည် (English) ထည့်ပါ'); return; }
+      document.getElementById('teamNameOverlay').classList.remove('open');
+      var wasEdit = !!teamSheetEditEn;
+      teamSheetEditEn = null;
+      refreshAllAfterTeamName();
+      toast(wasEdit ? 'အသင်း ပြင်ပြီး' : 'အသင်း ထည့်ပြီး');
+    });
+    document.getElementById('teamNamesAdd').addEventListener('click', function(){ openTeamNameSheet(''); });
+    document.getElementById('teamNamesList').addEventListener('click', function(e){
+      var ed = e.target.closest('[data-tn-edit]');
+      if (ed){ openTeamNameSheetEdit(ed.getAttribute('data-tn-edit')); return; }
+      var dl = e.target.closest('[data-tn-del]');
+      if (dl){
+        if (deleteUserTeamName(dl.getAttribute('data-tn-del'))){ refreshAllAfterTeamName(); toast('အသင်း ဖျက်ပြီး'); }
+      }
+    });
+    boardAddTeamBtn.addEventListener('click', function(){
+      openTeamNameSheet(boardAddTeamBtn.dataset.team || '');
+    });
     document.getElementById('langMy').addEventListener('click', function(){ if (lang !== 'my') setLang('my'); });
     document.getElementById('langEn').addEventListener('click', function(){ if (lang !== 'en') setLang('en'); });
     /* သုည ၂ လုံး ဖြုတ် (အတို) — ခလုတ် တစ်ခုတည်း၊ ပြသပုံ တခုလုံး ချက်ချင်း ပြောင်း (restart မလို)။
