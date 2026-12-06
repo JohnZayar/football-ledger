@@ -472,6 +472,15 @@
       /* v2.39 — စျေး ပြင် အကွက်လေး (Pho Dec 6 08:39: -[3-50]+): သေးသေး, စျေးတကွက် အလယ် */
       #legPriceOverlay .sheet{ max-height:92dvh; display:flex; flex-direction:column; }
       #legPriceOverlay #lpPrice{ flex:1 1 auto; min-width:0; width:auto; text-align:center; font-size:20px; font-weight:800; }
+      /* v2.40 — ပွဲ စာရွက် သီးသန့် (Pho Dec 6 09:14: ပထမပုံလဲ အမည်ပြင်လိုက်ရင် အဆင်ပြေ):
+         ✕ သင်္ကေတပဲ (သေးသေး), လိုင်း တစ်ကြောင်းတည်း (အမည် မကွဲအောင်) — ဘောက်ချာ sheet အတိုင်း */
+      #msList .leg-del-btn{ min-width:44px; height:44px; min-height:44px; padding:0 8px; font-size:17px; }
+      #msList .v-line-team{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      /* v2.40 — ပွဲ စာရွက် လူ ရွေး dropdown (Pho Dec 6 09:16: All + လူ တစ်ယောက်ချင်း):
+         အပေါ်, ကျစ်ကျစ်, sheet အကျယ် အတိုင်း */
+      #matchSheetOverlay .ms-filter{ flex:none; width:100%; font-size:15px; font-weight:700; padding:4px 9px;
+        border-radius:9px; border:1.5px solid var(--line); background:var(--card); color:var(--ink);
+        min-height:2.35rem; margin-bottom:8px; }
       .v-head{ color:#1d6fb8; font-size:17px; font-weight:800; }
       @media (prefers-color-scheme: dark){ .v-head{ color:#6db9f2; } }
       .v-meta{ color:var(--muted); font-size:13.5px; margin:2px 0 7px; }
@@ -971,7 +980,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.39 · versionCode 50</div>
+        <div class="set-version">v2.40 · versionCode 51</div>
       </section>
     </main>
 
@@ -1245,6 +1254,7 @@
       <div class="sheet">
         <h3 id="msTitle">ပွဲ စာရင်း</h3>
         <div class="sheet-sub" id="msSub"></div>
+        <select id="msPersonFilter" class="ms-filter" aria-label="ထိုးသား ရွေး"></select>
         <div id="msList"></div>
         <div class="ms-hint">စုစုပေါင်း ကို နှိပ်ပြီး အနိုင်/အရှုံး/အကျန် အချုပ် ကြည့်ပါ</div>
         <div class="sheet-actions">
@@ -1823,7 +1833,29 @@
       'Sunderland':'SUN', 'Hull City':'Hull', 'Tottenham Hotspur':'TOT',
       'Newcastle United':'NEW', 'Aston Villa':'AVL', 'Everton':'EVE',
       'Coventry City':'COV', 'Nottingham Forest':'NFO', 'Fulham':'FUL',
-      'Ipswich Town':'IPS', 'Crystal Palace':'CRY', 'Manchester United':'MUN'
+      'Ipswich Town':'IPS', 'Crystal Palace':'CRY', 'Manchester United':'MUN',
+      /* v2.40 — TV အတိုကောက် (Pho Dec 6 09:14: စရီးအေ/လာလီဂါ/ဘွန်ဒက်လီဂါ):
+         key တွေက team-data.json canonical နာမည် အတိအကျ (e.g. 'Inter Milan',
+         'Alaves'/'Atletico Madrid' accent မပါ, 'SC Freiburg', 'Hamburger SV',
+         'TSG Hoffenheim', 'FC Koln', 'FC St. Pauli'). Bochum — canonical နာမည်
+         workspace မှာ လုံးဝ မရှိ (VfL Bochum လဲ မရှိ) မို့ မထည့်ထား. LEV ကို
+         Levante ရော Bayer Leverkusen ရော သုံးတယ် (TV အတိုင်း, team name key
+         မို့ collision မရှိ). */
+      'Atalanta':'ATA', 'Bologna':'BOL', 'Cagliari':'CAG', 'Como':'COM',
+      'Cremonese':'CRE', 'Fiorentina':'FIO', 'Genoa':'GEN', 'Inter Milan':'INT',
+      'Juventus':'JUV', 'Lazio':'LAZ', 'Lecce':'LEC', 'AC Milan':'MIL',
+      'Napoli':'NAP', 'Parma':'PAR', 'Pisa':'PIS', 'Roma':'ROM',
+      'Sassuolo':'SAS', 'Torino':'TOR', 'Udinese':'UDI', 'Verona':'VER',
+      'Alaves':'ALA', 'Athletic Bilbao':'ATH', 'Atletico Madrid':'ATM', 'Barcelona':'BAR',
+      'Real Betis':'BET', 'Celta Vigo':'CEL', 'Elche':'ELC', 'Espanyol':'ESP',
+      'Getafe':'GET', 'Girona':'GIR', 'Levante':'LEV', 'Mallorca':'MLL',
+      'Osasuna':'OSA', 'Oviedo':'OVI', 'Rayo Vallecano':'RAY', 'Real Madrid':'RMA',
+      'Real Sociedad':'RSO', 'Sevilla':'SEV', 'Valencia':'VAL', 'Villarreal':'VIL',
+      'Augsburg':'FCA', 'Bayern Munich':'BAY', 'Borussia Dortmund':'BVB',
+      "Borussia M'gladbach":'BMG', 'Eintracht Frankfurt':'SGE', 'SC Freiburg':'SCF',
+      'Hamburger SV':'HSV', 'Heidenheim':'FCH', 'TSG Hoffenheim':'TSG', 'FC Koln':'KOE',
+      'RB Leipzig':'RBL', 'Bayer Leverkusen':'LEV', 'Mainz':'M05', 'FC St. Pauli':'STP',
+      'Union Berlin':'FCU', 'Werder Bremen':'SVW', 'Wolfsburg':'WOB'
     };
     function teamShort(en){
       if (!en) return '';
@@ -3243,6 +3275,13 @@
        စာကြောင်း တစ်ခုတည်း ပျက်; စာကြောင်း ကုန်ရင် ဘောက်ချာ ပျက် +
        ပြန်စဉ်; sheet ကတော့ ပွင့်လျက် ပြန်ဆွဲ) */
     document.getElementById('msClose').addEventListener('click', closeMatchSheet);
+    /* v2.40 — ပွဲ စာရွက် လူ ရွေး dropdown (Pho Dec 6 09:16): ရွေးတဲ့ လူရဲ့ အုပ်စုပဲ ပြ;
+       All ဆို အားလုံး ပြန်; ပွင့် လျက် ပြန်ဆွဲတာမို့ filter ကျန် (openMatchSheet က
+       ပွဲ မပြောင်းရင် filter မပြင်) */
+    document.getElementById('msPersonFilter').addEventListener('change', function(){
+      matchSheetPersonFilter = this.value;
+      openMatchSheet(msMid);
+    });
     document.getElementById('msList').addEventListener('click', function(e){
       var btn = e.target.closest('[data-leg-del]');
       if (btn){
@@ -3984,6 +4023,8 @@
        (ဘောက်ချာ sheet ပုံစံ အတိုင်း). ပြင်တာ/ဖျက်တာ = တူညီတဲ့ leg ကို
        တနေရာတည်း ပြင် (App တခုလုံး အတူတူ). */
     var msMid = '';
+    var matchSheetPersonFilter = 'All'; /* v2.40 — ပွဲ စာရွက် လူ ရွေး filter (Pho Dec 6 09:16:
+       All + လူ တစ်ယောက်ချင်း); ပွဲ အသစ် ဖွင့်တိုင်း All, ပွင့်လျက် ပြန်ဆွဲရင် ကျန် */
     function matchTeamAbbr(en){ return TEAM_CODE[en] || teamShort(en).replace(/[^A-Za-z]/g, '').slice(0, 3); }
     /* v2.38 CORRECTION — ပွဲတစ်ပွဲမှာ လူ တစ်ယောက်ရဲ့ အနိုင်/အရှုံး/အကျန်:
        personDayBreakdown နဲ့ တွက်နည်း အတူတူ (ကွက် တစ်ခုချင်း applyComm +
@@ -4027,25 +4068,33 @@
     }
     function openMatchSheet(mid){
       var mt = matchById(mid); if (!mt) return;
+      if (mid !== msMid) matchSheetPersonFilter = 'All';
       msMid = mid;
       var abbrH = matchTeamAbbr(mt.home), abbrA = matchTeamAbbr(mt.away);
       document.getElementById('msTitle').innerHTML = esc(abbrH) + ' ' + mt.scoreH + '-' + mt.scoreA + ' ' + esc(abbrA) + (mt.ft ? ' <span class="ft-badge">FT</span>' : '');
       document.getElementById('msSub').textContent = dateLabel(mt.date) + ' · ' + mt.time;
       var groups = matchSheetLegs(mid);
+      var persons = groups.map(function(g){ return g.person; });
+      if (matchSheetPersonFilter !== 'All' && persons.indexOf(matchSheetPersonFilter) === -1) matchSheetPersonFilter = 'All';
+      document.getElementById('msPersonFilter').innerHTML = '<option value="All">All</option>' + persons.map(function(p){
+        return '<option value="' + esc(p) + '"' + (p === matchSheetPersonFilter ? ' selected' : '') + '>' + esc(p) + '</option>';
+      }).join('');
+      var show = matchSheetPersonFilter === 'All' ? groups : groups.filter(function(g){ return g.person === matchSheetPersonFilter; });
       var html = '';
       if (!groups.length){
         html = '<div class="empty-note">ဒီ ပွဲမှာ ဘောက်ချာ မရှိသေးပါ</div>';
       } else {
-        groups.forEach(function(g, gi){
+        show.forEach(function(g){
+          var gi = groups.indexOf(g);
           html += '<div class="ms-person">' + esc(g.person) + '</div>';
           g.legs.forEach(function(x){
             var vidx = vouchers.indexOf(x.v);
             var li = x.v.legs.indexOf(x.l);
             html += '<div class="v-sheet-leg"><div class="ms-leg" data-vidx="' + vidx + '" data-leg="' + li + '">' +
               '<div class="ms-leg-time">' + esc(x.v.time) + '</div>' +
-              '<div class="v-leg">' + legLine(x.l) + '</div>' +
+              '<div class="v-leg">' + legLine(x.l, { short: true }) + '</div>' +
             '</div>' +
-            '<button type="button" class="leg-del-btn" data-leg-del="' + li + '" data-vidx="' + vidx + '" aria-label="ဒီ စာကြောင်း ဖျက်မည်">✕ ဖျက်</button></div>';
+            '<button type="button" class="leg-del-btn" data-leg-del="' + li + '" data-vidx="' + vidx + '" aria-label="ဒီ စာကြောင်း ဖျက်မည်">✕</button></div>';
           });
           /* v2.38 CORRECTION — လူ တစ်ယောက်ချင်းစီရဲ့ အဲ့ပွဲရဲ့ စုစုပေါင်း
              (သူ့ ကိုယ် အဖြေ — AllTotal စည်းကမ်း အတိုင်း); ထိရင် အချုပ် ပွင့် */
