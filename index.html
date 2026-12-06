@@ -985,7 +985,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.41 · versionCode 52</div>
+        <div class="set-version">v2.42 · versionCode 53</div>
       </section>
     </main>
 
@@ -4070,7 +4070,9 @@
         .map(function(x){ return x.v; });
       var groups = [], byPerson = {};
       list.forEach(function(v){
-        if (isHedgePerson(v.person)) return;
+        /* v2.42 — အကန်ဒိုင် ပါဝင် (Pho Dec 6 10:46-10:48: "အကန်ဒိုင်မပါဘူး ကျနမခဲ့တယ်"):
+           match sheet မှာ အကန်ဒိုင်ပါ ထိုးသားနဲ့ အတူ ပြတယ် — ဒီကနေ ဖျက်လိုက်တဲ့
+           isHedgePerson return က အကန်ဒိုင်ဘောက်ချာတွေကို ချန်ထားခဲ့တာ. */
         v.legs.forEach(function(l){
           if (l.matchId !== mid) return;
           if (!byPerson[v.person]){ byPerson[v.person] = []; groups.push({ person: v.person, legs: byPerson[v.person] }); }
