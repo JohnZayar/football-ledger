@@ -204,6 +204,11 @@
         padding:5px 12px; border-radius:8px;
       }
       .type-chip.hedge{ background:#6b4e00; color:#ffe9a8; }
+      .comm-chip{ /* v2.41 — People စာရင်း % chip (Pho Dec 6 10:28: လူနံမည်ဘေး % ပြပေး):
+        သေးသေး, မှိန်မှိန်; % မသွင်းထားရင် '—' */
+        background:#22303f; color:#9fb4c8; font-size:13px; font-weight:700;
+        padding:4px 8px; border-radius:8px; white-space:nowrap;
+      }
       .board-date{ margin-left:auto; color:#9fb4c8; font-size:15px; font-weight:600; }
       .board-wrap{ position:relative; border:1.5px solid var(--board-line); border-radius:12px; background:#0d141d; }
       .board-backdrop{
@@ -980,7 +985,7 @@
             <button class="set-btn danger" id="delOldOpen">ဖျက်မည်</button>
           </div>
         </div>
-        <div class="set-version">v2.40 · versionCode 51</div>
+        <div class="set-version">v2.41 · versionCode 52</div>
       </section>
     </main>
 
@@ -1852,7 +1857,7 @@
       'Osasuna':'OSA', 'Oviedo':'OVI', 'Rayo Vallecano':'RAY', 'Real Madrid':'RMA',
       'Real Sociedad':'RSO', 'Sevilla':'SEV', 'Valencia':'VAL', 'Villarreal':'VIL',
       'Augsburg':'FCA', 'Bayern Munich':'BAY', 'Borussia Dortmund':'BVB',
-      "Borussia M'gladbach":'BMG', 'Eintracht Frankfurt':'SGE', 'SC Freiburg':'SCF',
+      "Borussia M'gladbach":'Mch', 'Eintracht Frankfurt':'SGE', 'SC Freiburg':'SCF',
       'Hamburger SV':'HSV', 'Heidenheim':'FCH', 'TSG Hoffenheim':'TSG', 'FC Koln':'KOE',
       'RB Leipzig':'RBL', 'Bayer Leverkusen':'LEV', 'Mainz':'M05', 'FC St. Pauli':'STP',
       'Union Berlin':'FCU', 'Werder Bremen':'SVW', 'Wolfsburg':'WOB'
@@ -2052,18 +2057,25 @@
        တစ်ကွက်ချင်း ကော် ရိုက်ပြီး အဝိုင်း လုပ်ပြီးမှ ပေါင်းတယ် (4342.5 → 4343)။
        ဘောက်ချာ ရလဒ် ကို သိမ်းမထားဘူး — ပြတိုင်း ဒီ စည်းမျဉ်း နဲ့ အသစ် ပြန်တွက်တာမို့
        အရင် settle ပြီးသား ဘောက်ချာတွေလည်း ပြင်ပြီး စည်းမျဉ်း နဲ့ အလိုအလျောက် ပြန်တွက်ပြီးသား ဖြစ်တယ် */
-    function personCommPct(name){
+    function personCommPct(name){ /* v2.41 — % မသွင်းထားရင် null (Pho Dec 6 10:28:
+      "မသွင်းတဲ့ဟာတွေ ရာခိုင်နှုန်းထည့်မတွက်ဘူး" — no % entered → NO % in the
+      calculation; applyComm returns raw unchanged when this is null. လူ
+      မတွေ့ရင်လဲ null. Explicit '0' stays 0 (win ×0.95, loss ×1.0). */
       for (var i=0;i<people.length;i++){
         if (people[i].name === name){
-          var c = parseFloat(people[i].comm);
-          return isNaN(c) ? 0 : c;
+          var c = people[i].comm;
+          if (c === '' || c === null || c === undefined) return null;
+          var n = parseFloat(c);
+          return isNaN(n) ? null : n;
         }
       }
-      return 0;
+      return null;
     }
     function applyComm(person, raw){
       if (!raw) return 0;
       var entered = personCommPct(person);
+      if (entered === null) return raw; /* v2.41 — % မသွင်းထားရင် % မတွက် (Pho Dec 6 10:28):
+        win/loss FULL ×1.0. applyHedgeComm inherits (it calls applyComm with -raw). */
       if (raw > 0) return raw * (1 - (5 - entered) / 100); /* နိုင် → ကျန်% နှုတ် */
       return raw * (1 - entered / 100);                    /* ရှုံး → ပေး% ပြန်ပေး */
     }
@@ -3457,6 +3469,7 @@
         return '<div class="person-row" data-idx="' + idx + '">' +
           '<button class="person-head" data-person="' + idx + '">' +
             '<span class="p-name">' + esc(p.name) + '</span>' +
+            '<span class="comm-chip">' + (p.comm === '' || p.comm === null || p.comm === undefined ? '—' : esc(String(p.comm)) + '%') + '</span>' + /* v2.41 — % chip (Pho Dec 6 10:28) */
             '<span class="type-chip' + (p.type === 'အကန်ဒိုင်' ? ' hedge' : '') + '">' + esc(p.type) + '</span>' +
             '<span class="p-total">' + fmt(total) + ' ကျပ်</span>' +
             '<span class="chev">▾</span>' +
@@ -3996,9 +4009,9 @@
     function openBreakdownSheet(person, iso, legs){
       var b = legs ? matchLegsBreakdown(person, legs) : personDayBreakdown(person, iso);
       document.getElementById('bdTitle').textContent = person + ' · အနိုင်/အရှုံး/အကျန်';
-      document.getElementById('bdSub').textContent = dateLabel(iso) + ' · ကော်မရှင် ' + b.pct + '% · settle ပြီး ကွက်တွေသာ';
+      document.getElementById('bdSub').textContent = dateLabel(iso) + ' · ကော်မရှင် ' + (b.pct === null ? '—' : b.pct + '%') + ' · settle ပြီး ကွက်တွေသာ';
       var sgn = function(n){ return (n < 0 ? '-' : '+') + fmt(Math.abs(n)); };
-      var pct = b.pct + '%';
+      var pct = b.pct === null ? '—' : b.pct + '%'; /* v2.41 — % မသွင်းထားရင် '—' (personCommPct null) */
       document.getElementById('bdLines').innerHTML =
         '<div class="sum-row"><span class="s-name">အနိုင်စုစုပေါင်း</span><span class="s-val"><span class="win">' + sgn(b.grossWins) + '</span> (' + pct + ') <span class="win">' + sgn(b.netWins) + '</span></span></div>' +
         '<div class="sum-row"><span class="s-name">အရှုံးစုစုပေါင်း</span><span class="s-val"><span class="lose">' + sgn(b.grossLosses) + '</span> (' + pct + ') <span class="lose">' + sgn(b.netLosses) + '</span></span></div>' +
