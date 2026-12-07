@@ -1017,7 +1017,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.48 · versionCode 59</div>
+        <div class="set-version">v2.49 · versionCode 60</div>
       </section>
     </main>
 
@@ -1625,7 +1625,39 @@
       if (typeof d.shareTeamNames === 'boolean') shareTeamNames = d.shareTeamNames;
       if (typeof d.pin === 'string' && /^\d{4}$/.test(d.pin)) legacyPin = d.pin;
     }
+    /* v2.49 — သိမ်းပြီးသား ကွက် စျေး ပြန်ယူ (Pho Dec 7, fixture စျေး ပြောင်းတိုင်း
+       သိမ်းပြီးသား ကွက်တွေရဲ့ စျေးပါ လိုက်ပြောင်းသွားတဲ့ bug):
+       v2.48 အထိ price stepper က fixture စျေး ပြောင်းတိုင်း အဲ့ ပွဲရဲ့
+       သိမ်းပြီးသား ကွက်အားလုံးရဲ့ စျေးကို လိုက်ပြောင်းခဲ့တယ် (Update row နဲ့အတူ) —
+       ၇ နာရီက 1+40 နဲ့ ထိုးထားတဲ့ ကွက် ၈ နာရီ 1+55 ပြောင်းတော့ 55 နဲ့ တွက်ခံရတယ်။
+       v2.49 က fixture စျေး ပြောင်းရုံနဲ့ ကွက်စျေး မလိုက်တော့ဘူး၊ ဒါပေမယ့်
+       အရင် ပြောင်းပြီးသား ကွက်တွေကို တစ်ခါတည်း ပြန်ပြင်ပေးတယ်:
+       Update row ပထမတစ်ခုရဲ့ အဟောင်း စျေး (= ဝင်တုန်းက စျေး) ကို ပြန်ယူတယ် —
+       ကွက် လက်ရှိ စျေးက နောက်ဆုံး Update row ရဲ့ အသစ် စျေးနဲ့ တူနေမှသာ
+       (လူကိုယ်တိုင် စျေး ပြင်ထားတာ မဟုတ်ဘူးလို့ သေချာမှ)။ ပြင်ပြီးရင်
+       Update row တွေ ရှင်း (စျေး အဟောင်း ပြန်ရောက်ပြီ၊ သမိုင်း မမှန်တော့လို့)။
+       တစ်ခါပဲ အလုပ်လုပ် — Update row ရှင်းပြီးရင် နောက် load မှာ ဘာမှ မလုပ်ဘူး။ */
+    function migrateLegPrices(){
+      vouchers.forEach(function(v){
+        v.legs.forEach(function(l){
+          var ups = l.updates;
+          if (!ups || !ups.length) return;
+          var first = ups[0], last = ups[ups.length - 1];
+          if (!first || typeof first.text !== 'string') return;
+          var parts = first.text.split(' → ');
+          if (parts.length !== 2 || !parts[0] || !parts[1]) return;
+          var lastParts = (last && typeof last.text === 'string') ? last.text.split(' → ') : null;
+          if (!lastParts || lastParts.length !== 2) return;
+          /* လက်ရှိ စျေးက နောက်ဆုံး Update ရဲ့ အသစ် စျေးနဲ့ တူနေမှသာ ပြန်ယူ —
+             လူကိုယ်တိုင် နောက် ပြင်ထားရင် (စျေး ကွဲနေရင်) မထိ */
+          if (l.price !== lastParts[1]) return;
+          l.price = parts[0];
+          l.updates = [];
+        });
+      });
+    }
     restore();
+    migrateLegPrices(); /* v2.49 — အရင် fixture စျေး လိုက်ပြောင်းခံရတဲ့ ကွက်တွေ ပြန်ယူ (တစ်ခါတည်း) */
     /* PIN ရွှေ့ပြောင်း (တစ်ခါပဲ): အရင် version က blob ထဲ သိမ်းခဲ့တဲ့ PIN အဟောင်း ရှိပြီး
        gate key မှာ PIN မရှိသေးရင် အဲ့ဒီ PIN ကိုပဲ gate key ထဲ ရွှေ့တယ်။
        Gate မှာ PIN ရှိပြီးသားဆိုရင် အဲ့ဒါပဲ အတည် — blob PIN ကို လျစ်လျူရှုပြီး
@@ -3405,17 +3437,15 @@
       var mt = matchById(priceCtx.mid);
       var oldP = priceCtx.orig, newP = priceCtx.value;
       if (mt && newP !== oldP){
+        /* v2.49 — fixture စျေး ပြောင်းရုံနဲ့ သိမ်းပြီးသား ကွက်တွေရဲ့ စျေး
+           လုံးဝ မလိုက်တော့ဘူး (Pho Dec 7: ၇ နာရီ 1+40 နဲ့ ထိုးထားတဲ့ ကွက်
+           ၈ နာရီ 1+55 ပြောင်းတော့ 55 နဲ့ တွက်ခံရတယ် — bug)။
+           သိမ်းထားတဲ့ ဘောက်ချာက သူ့ ဝင်တုန်းက စျေးနဲ့ပဲ ထာဝရ တွက်တယ်
+           (settleLeg က leg.price ကို ဖတ်တယ်); fixture စျေး အသစ်က
+           နောက် ထိုးမယ့် ကွက်အသစ်တွေအတွက်ပဲ (Board save က ဝင်ချိန်က
+           fixture စျေးကို ယူတယ်)။ */
         if (priceCtx.kind === 'ou') mt.ou = newP; else mt.bodyPrice = newP;
         mt.changed = true;
-        var t = nowTime();
-        vouchers.forEach(function(v){
-          v.legs.forEach(function(l){
-            if (l.matchId === mt.id && l.market === priceCtx.kind && l.price !== newP){
-              l.updates.push({ time: t, text: l.price + ' → ' + newP });
-              l.price = newP;
-            }
-          });
-        });
         toast('စျေး ပြင်ပြီး · ' + oldP + ' → ' + newP);
       }
       priceOverlay.classList.remove('open'); priceCtx = null;
@@ -3773,6 +3803,12 @@
       var price = document.getElementById('lpPrice').value.trim();
       if (!parseFxPrice(price)){ toast('စျေး မှားနေတယ်'); return; }
       var vidx = legPriceCtx.vidx;
+      /* v2.49 — တစ်ကွက်တည်း စျေး ပြင်တာ (မှားနေတဲ့ စျေး ပြင်) ဆိုရင်
+         အဲ့ ကွက်မှာပဲ Update သမိုင်း ရေးတယ်; တခြား ဘောက်ချာ/ကွက် မထိ */
+      if (v.legs[legPriceCtx.lidx].price !== price){
+        if (!v.legs[legPriceCtx.lidx].updates) v.legs[legPriceCtx.lidx].updates = [];
+        v.legs[legPriceCtx.lidx].updates.push({ time: nowTime(), text: v.legs[legPriceCtx.lidx].price + ' → ' + price });
+      }
       v.legs[legPriceCtx.lidx].price = price;
       persist();
       closeLegPriceSheet();
@@ -3791,6 +3827,12 @@
       if (!amtRaw || isNaN(amt) || amt <= 0){ toast('ငွေ မှားနေတယ်'); return; }
       var person = v.person, iso = v.date || DEFAULT_DATE;
       var ret = legEditReturn;
+      /* v2.49 — စျေး ပြင်ရင် အဲ့ ကွက်မှာပဲ Update သမိုင်း ရေး (lpSave နဲ့ အတူ);
+         ငွေ ပဲ ပြင်ပြီး စျေး မပြောင်းရင် Update မရေး */
+      if (v.legs[legEditCtx.lidx].price !== price){
+        if (!v.legs[legEditCtx.lidx].updates) v.legs[legEditCtx.lidx].updates = [];
+        v.legs[legEditCtx.lidx].updates.push({ time: nowTime(), text: v.legs[legEditCtx.lidx].price + ' → ' + price });
+      }
       v.legs[legEditCtx.lidx].price = price;
       v.legs[legEditCtx.lidx].amount = amt;
       persist();
