@@ -308,6 +308,32 @@
         min-height:2.2rem;
       }
       .ledger-showall-btn.on{ background:#f5b301; border-color:#f5b301; color:#1a1200; }
+      /* v2.53 — လူအချုပ် person slip (Weekly summary): button mirrors
+         .ledger-showall-btn; .ps-seg mirrors .seg (own classes because
+         §0 requires zero class="seg" inside #page-weekly) */
+      .ps-btn{
+        flex:none; font-size:13.5px; font-weight:700; padding:3px 10px;
+        border-radius:9px; border:1.5px solid var(--line); background:var(--card); color:var(--ink);
+        min-height:2.2rem;
+      }
+      .ps-btn.on{ background:#f5b301; border-color:#f5b301; color:#1a1200; }
+      .ps-head{ display:flex; align-items:center; gap:8px; margin-top:10px; }
+      .ps-seg{ display:flex; background:var(--chip); border:1.5px solid var(--line); border-radius:10px; overflow:hidden; flex:none; margin:10px 0 6px; }
+      .ps-seg-btn{ border:none; background:transparent; color:var(--ink); font-weight:700; font-size:14.5px; padding:5px 13px; min-height:2.3rem; }
+      .ps-seg-btn.on{ background:var(--navy); color:#fff; }
+      .ps-scroll{ overflow-x:auto; }
+      .ps-table{ width:100%; border-collapse:collapse; font-size:13px; }
+      .ps-table th, .ps-table td{ padding:5px 6px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+      .ps-table th:first-child, .ps-table td:first-child{ text-align:left; }
+      .ps-table th{ color:var(--muted); font-size:12px; }
+      .ps-table th span{ font-size:11px; font-weight:400; }
+      .ps-table td.tot{ font-weight:700; }
+      .ps-table tr.grand td{ font-weight:700; border-top:2px solid var(--line); }
+      .ps-cut-title{ font-size:13px; font-weight:700; color:#f0b429; margin:12px 0 6px; }
+      /* v2.53b — လူအချုပ် လူ filter: Cut/Week toggle + လူ dropdown တစ်တန်း
+         (.ps-seg rule untouched — its own margin stays) */
+      .ps-ctl{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+      .ps-person{ flex:1; min-width:120px; font-size:13.5px; font-weight:700; padding:4px 8px; border-radius:9px; border:1.5px solid var(--line); background:var(--card); color:var(--ink); min-height:2.2rem; }
       #limiteArea{ flex:none; }
       #limiteArea.editing{ flex:1 1 100%; }
       .limite-box{
@@ -508,6 +534,9 @@
       .v-line-price{ font-weight:800; flex:none; border-radius:6px; padding:1px 7px; }
       .v-line-price.giver{ background:var(--give-bg); }
       .v-line-price.receiver{ background:var(--recv-bg); }
+      /* v2.53b — draw-price chip: main 0 + prar < 0 ("=-55") reads RED,
+         not giver-green / receiver-pink (--red-soft/--red work in both themes) */
+      .v-line-price.neg{ background:var(--red-soft); color:var(--red); }
       .v-line-score{ color:var(--muted); font-size:12.5px; font-weight:700; flex:none; white-space:nowrap; }
       .v-line-team{ font-weight:700; flex:1; min-width:0; }
       .v-line-amt{ font-weight:700; flex:none; }
@@ -972,6 +1001,19 @@
           </select>
         </div>
         <div class="sum-card" id="weeklyTable"></div>
+        <div class="ps-head">
+          <button type="button" class="ps-btn" id="personSlipBtn" aria-expanded="false">လူအချုပ်</button>
+        </div>
+        <div id="personSlip" hidden>
+          <div class="ps-ctl">
+            <div class="ps-seg" role="group" aria-label="လူအချုပ် အမျိုးအစား">
+              <button type="button" class="ps-seg-btn on" id="psCutBtn">ဖြတ်</button>
+              <button type="button" class="ps-seg-btn" id="psWeekBtn">တပတ်</button>
+            </div>
+            <select id="personSlipPerson" class="ps-person" aria-label="လူ ရွေးရန်"><option value="All">All</option></select>
+          </div>
+          <div id="personSlipTables"></div>
+        </div>
       </section>
 
       <!-- ======= ပွဲစဉ် (ရလဒ် + ပေါက်စျေး အပါ) ======= -->
@@ -1028,7 +1070,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.52 · versionCode 63</div>
+        <div class="set-version">v2.53 · versionCode 64</div>
       </section>
     </main>
 
@@ -1650,8 +1692,30 @@
         });
       });
     }
+    /* v2.53b — draw-price migration (Pho Dec 7 23:18, v2.49
+       migrateLegPrices ပုံစံ အတိုင်း): သိမ်းပြီးသား BODY ကွက် စျေး ဂဏန်း
+       သက်သက် ("55") က draw စျေး (main 0, prar −55) ဖြစ်ပေမယ့်
+       parseFxPrice က null ပြန်လို့ leg-price editor က အဲ့ ကွက်မှာ သေနေတယ်
+       (Pho ရဲ့ No. 002 Venezia ကွက်, 5000, 0-0)၊ priceParts ကလည်း {0,0}
+       (push) လို့ ဖတ်တယ်. တစ်ခါတည်း, idempotent: bare-number BODY စျေး
+       → "=-N"; ပြီးသား canonical ("=-55", "-55", "1+35") နဲ့ ဂိုးကွက်
+       မထိဘူး — ဒုတိယ အကြိမ် ဘာမှ မပြောင်းဘူး. Fixture bodyPrice လည်း
+       အတူတူ (fixture sheet ရဲ့ validPrice က bare ဂဏန်း လက်မခံလို့
+       ရှိသင့်တာ မဟုတ်ဘူး၊ ရှိခဲ့ရင် ဒီအတိုင်း ပြင်; ou မထိ). */
+    function migrateDrawPrices(){
+      var bare = /^\d+$/;
+      vouchers.forEach(function(v){
+        v.legs.forEach(function(l){
+          if (l.market === 'body' && typeof l.price === 'string' && bare.test(l.price)) l.price = '=-' + l.price;
+        });
+      });
+      matches.forEach(function(m){
+        if (typeof m.bodyPrice === 'string' && bare.test(m.bodyPrice)) m.bodyPrice = '=-' + m.bodyPrice;
+      });
+    }
     restore();
     migrateLegPrices(); /* v2.49 — အရင် fixture စျေး လိုက်ပြောင်းခံရတဲ့ ကွက်တွေ ပြန်ယူ (တစ်ခါတည်း) */
+    migrateDrawPrices(); /* v2.53b — bare-number draw စျေး ("55" → "=-55", တစ်ခါတည်း) */
     /* PIN ရွှေ့ပြောင်း (တစ်ခါပဲ): အရင် version က blob ထဲ သိမ်းခဲ့တဲ့ PIN အဟောင်း ရှိပြီး
        gate key မှာ PIN မရှိသေးရင် အဲ့ဒီ PIN ကိုပဲ gate key ထဲ ရွှေ့တယ်။
        Gate မှာ PIN ရှိပြီးသားဆိုရင် အဲ့ဒါပဲ အတည် — blob PIN ကို လျစ်လျူရှုပြီး
@@ -2685,6 +2749,16 @@
       var price = null;
       var pm = rest.match(/^(=[+-]?\d+|=[+-]|=|[+-]?\d+(?:[+-]\d+)?|\d+[+\-=])\s+(.+)$/);
       if (pm) { price = pm[1]; rest = pm[2].trim(); }
+      else {
+        /* v2.53b — draw price stuck to the team name (Pho Dec 6: `-50New` —
+           normBoardLine က ရှေ့ `-` ကို စားသွားလို့ `50New` ကျန်တယ်; bare
+           `50` ကလည်း အတူတူ draw စျေးပဲ). သုံးမျိုး (=-N / -N / N) ပဲ stuck
+           အနေနဲ့ လက်ခံတယ်; တခြား stuck စျေး (ဥပမာ `1+35New`) က အရင်လို
+           အနီပဲ. Goal လိုင်း stuck (`50ဂိုးအပေါ်`) ကလည်း ဒီအတိုင်း parse
+           တယ် — spaced `50 ဂိုးအပေါ်` အရင် ကတည်းက parse ပြီးသား မို့. */
+        var ps = rest.match(/^(=-(\d+)|-(\d+)|(\d+))([A-Za-z\u1000-\u109F].*)$/);
+        if (ps) { price = ps[1]; rest = ps[5].trim(); }
+      }
       var market = 'body', pick = null, bodyAmount = 0, isBoth = false;
       /* v2.23 — BOTH keywords checked FIRST (they are not single goal legs). */
       var both = stripBothKw(rest);
@@ -2749,6 +2823,17 @@
             teamEn = null;
           }
         }
+      }
+      /* v2.53b — draw-price canonicalization (Pho Dec 6 + Dec 7 23:18):
+         BODY စျေး `=-N` / `-N` / bare `N` ကို "=-N" အဖြစ် သိမ်း (main 0,
+         prar −N) — editor, chip, settleLeg သုံးခု လုံး ပုံစံ တစ်မျိုး တည်း
+         မြင်ရတယ်. တစ်ကြောင်းတည်း body ကွက် (market body) ရော ပေါင်းစာကြောင်း
+         ရဲ့ body ကွက် (bodyAmount — ရိုက်ထားတဲ့ စျေးက body အတွက်) ပါ;
+         ဂိုးလိုင်း စျေး လုံးဝ မထိ. */
+      if ((market === 'body' || bodyAmount) && price != null){
+        var dm = price.match(/^-(\d+)$/);
+        if (dm) price = '=-' + dm[1];
+        else if (/^\d+$/.test(price)) price = '=-' + price;
       }
       var mt = teamEn ? matchForTeam(teamEn) : null;
       var hasFixture = !!mt;
@@ -2957,6 +3042,18 @@
     var FX_PRICE_DEFAULT = { fBody: '1+35', fOu: '3-55' };
     function parseFxPrice(s){
       var t = String(s == null ? '' : s).replace(/\s/g, '');
+      /* v2.53b — draw-price forms (Pho Dec 6 + Dec 7 23:18): သရေ/လည်ပယ်
+         (main-0) body လိုင်းမှာ စျေး အပေါင်း ဘယ်တော့မှ မရှိဘူး, အနှုတ်ပဲ —
+         `=-N`, `-N`, bare `N` သုံးမျိုး လုံး main 0, prar −N, canonical
+         "=-N". `=-N` က m2 အောက် (eq:true) အရင် ရောက်ပြီး; `-N` နဲ့ bare
+         `N` ကို m အရှေ့ မှာ ဖမ်းရတယ် (m က `-N` ကို main:null ပေး, bare
+         `N` က ဘာနဲ့မှ မကိုက်). "+N" က draw form မဟုတ်ဘူး — m အတိုင်း
+         ဆက်သွား (main:null, အရင်အတိုင်း) so §6g round-trip ('+35') မပျက်.
+         eq:true သုံးမျိုး လုံး — buildFxPrice က သုံးမျိုး လုံး "=-N" ပြန်ပေး. */
+      var md = t.match(/^(?:-(\d+))$/);
+      if (md) return { main: 0, sign: '-', prar: parseInt(md[1],10), eq: true };
+      var mb = t.match(/^(\d+)$/);
+      if (mb) return { main: 0, sign: '-', prar: parseInt(mb[1],10), eq: true };
       var m = t.match(/^(?:(\d+))?([+-])(\d+)$/);
       if (m) return { main: m[1] ? parseInt(m[1],10) : null, sign: m[2], prar: parseInt(m[3],10), eq: false };
       var m2 = t.match(/^=([+-]?)(\d+)$/);
@@ -3023,8 +3120,11 @@
        before, main ±1). Typing is digits-only; main clamps 0–99, prar
        0–100; the prar stepper clamps 0–100, the main stepper 0–9 (as
        fxPriceStep does). Bare-sign forms (N+/N−/N=) keep working: an
-       absent part shows '–' and can be typed in. The draw-price forms
-       (=-50 / -50 / 50) are NOT added here (separate queued item). */
+       absent part shows '–' and can be typed in. v2.53b — the draw-price
+       forms (=-50 / -50 / 50) ARE handled now, via parseFxPrice (main 0,
+       sign −, prar N, canonical "=-N"): setPrice loads them (main "0",
+       sign "−", prar N) and get() returns the canonical form — Pho's
+       screenshot-3 dead editor ("55" leg) works again. */
     function makeSegPriceEditor(ids, onChange){
       var segMain = document.getElementById(ids.segMain);
       var segSign = document.getElementById(ids.segSign);
@@ -3610,11 +3710,18 @@
       var scoreHtml = (mt && mt.ft)
         ? '<span class="v-line-score">(' + mt.scoreH + '-' + mt.scoreA + ')</span>'
         : '';
+      /* v2.53b — negative DRAW price (main 0, prar < 0: "=-55", "-55",
+         "0-55"): chip က အနီ (neg), giver-green / receiver-pink မဟုတ်ဘူး.
+         priceParts က settlement mapping အတိုင်း — chip နဲ့ အဖြေ ဘယ်တော့မှ
+         မကွဲဘူး. တခြား အနှုတ် စျေး ("1-60") က giver/receiver chip အတိုင်း
+         ကျန်တယ် — draw form ပဲ အနီ ဖြစ်တယ်. */
+      var negParts = priceParts(leg.price);
+      var negPrice = negParts.goals === 0 && negParts.price < 0;
       if (leg.market === 'ou'){
         var word = leg.pick === 'over' ? 'ဂိုးအပေါ်' : 'ဂိုးအောက်';
         var ouTeam = mt ? mt.home : (leg.teamEn || '');
         return '<div class="v-line">' +
-          '<span class="v-line-price"' + (short ? ' data-vprice="1"' : '') + '>' + esc(leg.price) + '</span>' +
+          '<span class="v-line-price' + (negPrice ? ' neg' : '') + '"' + (short ? ' data-vprice="1"' : '') + '>' + esc(leg.price) + '</span>' +
           '<span class="v-line-team">' + esc(teamName(ouTeam)) + ' ' + word + '</span>' +
           '<span class="v-line-amt">' + plainAmt(leg.amount) + '</span>' +
           scoreHtml +
@@ -3623,7 +3730,7 @@
       }
       if (!mt){
         return '<div class="v-line">' +
-          '<span class="v-line-price"' + (short ? ' data-vprice="1"' : '') + '>' + esc(leg.price) + '</span>' +
+          '<span class="v-line-price' + (negPrice ? ' neg' : '') + '"' + (short ? ' data-vprice="1"' : '') + '>' + esc(leg.price) + '</span>' +
           '<span class="v-line-team">' + esc(teamName(leg.teamEn || '')) + '</span>' +
           '<span class="v-line-amt">' + plainAmt(leg.amount) + '</span>' +
           res +
@@ -3633,7 +3740,7 @@
       var giverSide = mt.bodySide === 'away' ? 'away' : 'home';
       var pickedTeam = effPick === 'away' ? mt.away : mt.home;
       return '<div class="v-line">' +
-        '<span class="v-line-price' + (effPick === giverSide ? ' giver' : ' receiver') + '"' + (short ? ' data-vprice="1"' : '') + '>' + esc(leg.price) + '</span>' +
+        '<span class="v-line-price' + (effPick === giverSide ? ' giver' : ' receiver') + (negPrice ? ' neg' : '') + '"' + (short ? ' data-vprice="1"' : '') + '>' + esc(leg.price) + '</span>' +
         '<span class="v-line-team">' + esc(teamName(pickedTeam)) + '</span>' +
         '<span class="v-line-amt">' + plainAmt(leg.amount) + '</span>' +
         scoreHtml +
@@ -4395,6 +4502,7 @@
     }
     function setSumView(v){
       sumView = (v === 'hedge') ? 'hedge' : (v === 'all') ? 'all' : 'bettor';
+      personSlipPerson = 'All'; /* v2.53b — view ပြောင်းရင် လူ filter All ပြန်ဖြစ် (Pho Dec 7 23:18) */
       persist();
       syncSumViewBtns();
       renderDaily(); renderWeekly();
@@ -4424,6 +4532,11 @@
       document.getElementById('dailyDate').value = this.value;
       renderDaily(); renderWeekly();
     });
+    /* v2.53 — လူအချုပ် ခလုတ် + ဖြတ်/တပတ် toggle */
+    document.getElementById('personSlipBtn').addEventListener('click', function(){ setPersonSlipOpen(!personSlipOpen); });
+    document.getElementById('psCutBtn').addEventListener('click', function(){ setPersonSlipView('cut'); });
+    document.getElementById('psWeekBtn').addEventListener('click', function(){ setPersonSlipView('week'); });
+    document.getElementById('personSlipPerson').addEventListener('change', function(){ setPersonSlipPerson(this.value); });
     /* v2.16 — စာမျက်နှာ tab ဖြုတ်ပြီး (Pho Dec 4 14:39, "တပတ်စာအချုပ်ကိုခွဲ"):
        Daily / Weekly ကြား drawer ကနေပဲ သွားတယ်. view toggle က v2.18 မှာ dropdown ဖြစ်သွားတယ်. */
     /* v2.18 — အချုပ် view dropdown (Pho Dec 4 14:56, DROPDOWNနဲ့): ခလုတ် တစ်ခုတည်း —
@@ -4500,6 +4613,127 @@
       }
       html += '<div class="sum-row total"><span class="s-name">Total</span><span class="s-val">' + signedHtml(total) + '</span></div>';
       document.getElementById('weeklyTable').innerHTML = html;
+      renderPersonSlip(); /* v2.53 — လူအချုပ် slip ကို weeklyDate / view ပြောင်းတိုင်း ပြန်ဆွဲ */
+    }
+
+    /* ================= v2.53 — လူအချုပ် person slip (Weekly summary) =================
+       Pho Dec 7 22:38-22:52: "ဒီဖိုင်မှာခလုတ်တခုလောက်ထပ်ထည့်ပေးပါ" +
+       "ဒီလိုမျိုး Daily အချုပ်စာရင်းဖိုင်ထည့်ဖို့" + "သူက တပတ်စာ
+       အချုပ်မှာထည့်ရမှာ" + "DailyLedger ထဲက Note စာရင်းမဟုတ်ဘူး
+       1D စာရင်းမျိုးထည့်မှာ" + "သူ့အတိုင်းပဲ Cut week" + "ခလုတ်
+       နှိပ်မှ ပေါ်". Daily Ledger ရဲ့ 1D Total ပုံစံ အတိုင်း (NOT Note):
+       ခလုတ် နှိပ်မှ ပေါ်တဲ့ လူတစ်ယောက်ချင်း တပတ်စာ slip — ဖြတ် (Mon-Thu /
+       Fri-Sun, ၂ ရွက်) ဒါမှမဟုတ် တပတ် (Mon-Sun, ၁ ရွက်). Cell = အဲ့ လူရဲ့
+       အဲ့နေ့ Daily အချုပ် အတန်း တန်ဖိုး အတိုင်း (sumViewRows, post-commission);
+       အလွတ် = —. Row Total = အဲ့ အတန်း နေ့တွေ ပေါင်း. Grand အတန်း =
+       ကိုယ့် Daily Total (phoDailyTotal) — Weekly နေ့အတန်း နဲ့ တန်ဖိုး
+       အတူတူ; Grand Total = Weekly Total. လူကို ဖြတ်အလိုက် စစ်
+       (Daily Ledger td1RowPeople အတိုင်း — အဲ့ ဖြတ်မှာ တန်ဖိုး ရှိတဲ့
+       လူပဲ အဲ့ ရွက်မှာ ပေါ်တယ်). */
+    var personSlipOpen = false;
+    var personSlipView = 'cut';
+    var personSlipPerson = 'All'; /* v2.53b — လူအချုပ် လူ filter (in-memory): 'All' = လူအကုန်, တခြား = အဲ့ လူတစ်ယောက်တည်း */
+    function personSlipMonday(){
+      var wSel = document.getElementById('weeklyDate');
+      var selIso = (wSel && wSel.value) || document.getElementById('dailyDate').value || currentDate;
+      var base = isoToDate(selIso);
+      return new Date(base.getFullYear(), base.getMonth(), base.getDate() - ((base.getDay() + 6) % 7));
+    }
+    function psNum(v){ return v === 0 ? '—' : signedHtml(v); }
+    function psShortD(d){ var p = d.split('-'); return Number(p[1]) + '/' + Number(p[2]); }
+    function psDow(d){ var p = d.split('-'); return weekdays()[new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay()]; }
+    function psSlipTable(dates, dayVals, people, label, single){
+      var head = '<div class="ps-cut-title">' + esc(label) + '</div>';
+      if (!people.length) return head + '<div class="empty-note" style="padding:14px 10px;">ဒီဖြတ်အတွက် စာရင်း မရှိသေးပါ</div>';
+      var rows = '';
+      people.forEach(function(name){
+        var cells = '', total = 0;
+        dates.forEach(function(d){
+          var v = (dayVals[name] && dayVals[name][d]) || 0;
+          total += v;
+          cells += '<td>' + psNum(v) + '</td>';
+        });
+        rows += '<tr><td>' + esc(name) + '</td>' + cells + '<td class="tot">' + signedHtml(total) + '</td></tr>';
+      });
+      /* v2.53b — grand: All ဆို ကိုယ့် Daily Total (phoDailyTotal, အရင်အတိုင်း);
+         တစ်ယောက် ရွေးထားရင် အဲ့ လူ့ နေ့တန်ဖိုးရဲ့ ပြောင်းပြန် (−row): ကိုယ့်ဘက်
+         အဲ့ လူကနေ ရတာ (bettor row = applyComm ပေါင်း, hedge row = −applyComm
+         ပေါင်းမို့ နှစ်ဘက် လုံး −row = ကိုယ့် net, v2.43) — All မှာ Weekly
+         Total နဲ့ တန်တယ်, တစ်ယောက်မှာ −အဲ့ လူရဲ့ Total နဲ့ တန်တယ်. */
+      var gVals = dates.map(function(d){ return single ? -((dayVals[single] && dayVals[single][d]) || 0) : phoDailyTotal(d); });
+      var gCells = gVals.map(function(g){ return '<td>' + signedHtml(g) + '</td>'; }).join('');
+      var gTotal = gVals.reduce(function(s, g){ return s + g; }, 0);
+      rows += '<tr class="grand"><td>Total</td>' + gCells + '<td class="tot">' + signedHtml(gTotal) + '</td></tr>';
+      var headRow = dates.map(function(d){ return '<th>' + psDow(d) + '<br><span>' + psShortD(d) + '</span></th>'; }).join('');
+      return head + '<div class="ps-scroll"><table class="ps-table"><thead><tr><th>အမည်</th>' + headRow + '<th>Total</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    }
+    function renderPersonSlip(){
+      if (!personSlipOpen) return;
+      var slip = document.getElementById('personSlip');
+      if (!slip) return;
+      var monday = personSlipMonday();
+      var dayAt = function(i){ var d = new Date(monday); d.setDate(d.getDate() + i); return dateToIso(d); };
+      var weekDays = [0, 1, 2, 3, 4, 5, 6].map(dayAt);
+      var dayVals = {}, names = [];
+      weekDays.forEach(function(d){
+        sumViewRows(d).forEach(function(r){
+          if (!dayVals[r[0]]) dayVals[r[0]] = {};
+          dayVals[r[0]][d] = r[1];
+          if (names.indexOf(r[0]) < 0) names.push(r[0]);
+        });
+      });
+      names.sort(function(a, b){
+        var ha = isHedgePerson(a) ? 1 : 0, hb = isHedgePerson(b) ? 1 : 0;
+        if (ha !== hb) return ha - hb;
+        return nameCmp(a, b);
+      });
+      /* v2.53b — လူ filter (Pho Dec 7 23:18): dropdown options = အဲ့ အပတ်
+         အချုပ်မှာ ပါတဲ့ လူတွေ (names — view အလိုက် စစ်ပြီး, bettors first
+         then dealers, slip အတန်း အစီအစဉ် အတိုင်း), All အရင်. အပတ် ပြောင်းလို့
+         ရွေးထားတဲ့ လူ အပတ်ထဲ မရှိတော့ရင် All ပြန်ဖြစ် (weeklyDate re-render
+         keeps the selection only if the person still has rows that week).
+         တစ်ယောက် ရွေးထားရင် အဲ့ လူ ဖြတ် နှစ်ရွက် လုံး / တပတ် တစ်ရွက် လုံး
+         ပါတယ် (အဲ့ ဖြတ်မှာ တန်ဖိုး မရှိလည်း အတန်း ပြတယ် — — ချည်း). */
+      if (personSlipPerson !== 'All' && names.indexOf(personSlipPerson) < 0) personSlipPerson = 'All';
+      var single = personSlipPerson === 'All' ? null : personSlipPerson;
+      var psSel = document.getElementById('personSlipPerson');
+      if (psSel){
+        psSel.innerHTML = '<option value="All">All</option>' + names.map(function(n){
+          return '<option value="' + esc(n).split('"').join('&quot;') + '"' + (n === personSlipPerson ? ' selected' : '') + '>' + esc(n) + '</option>';
+        }).join('');
+        psSel.value = personSlipPerson;
+      }
+      var midDays = weekDays.slice(0, 4), endDays = weekDays.slice(4);
+      var hasData = function(name, dates){ return dates.some(function(d){ return ((dayVals[name] && dayVals[name][d]) || 0) !== 0; }); };
+      var midPeople = single ? [single] : names.filter(function(n){ return hasData(n, midDays); });
+      var endPeople = single ? [single] : names.filter(function(n){ return hasData(n, endDays); });
+      var weekPeople = single ? [single] : names.filter(function(n){ return hasData(n, weekDays); });
+      document.getElementById('psCutBtn').classList.toggle('on', personSlipView === 'cut');
+      document.getElementById('psWeekBtn').classList.toggle('on', personSlipView === 'week');
+      var html = '';
+      if (personSlipView === 'week'){
+        html = psSlipTable(weekDays, dayVals, weekPeople, 'တပတ် · ' + psDow(weekDays[0]) + ' ' + psShortD(weekDays[0]) + ' ~ ' + psDow(weekDays[6]) + ' ' + psShortD(weekDays[6]), single);
+      } else {
+        html = psSlipTable(midDays, dayVals, midPeople, 'တနင်္လာ – ကြာသပတေး · ' + psShortD(midDays[0]) + ' ~ ' + psShortD(midDays[3]), single);
+        html += psSlipTable(endDays, dayVals, endPeople, 'သောကြာ – တနင်္ဂနွေ · ' + psShortD(endDays[0]) + ' ~ ' + psShortD(endDays[2]), single);
+      }
+      document.getElementById('personSlipTables').innerHTML = html;
+    }
+    function setPersonSlipOpen(on){
+      personSlipOpen = !!on;
+      var slip = document.getElementById('personSlip');
+      if (slip) slip.hidden = !personSlipOpen;
+      var b = document.getElementById('personSlipBtn');
+      if (b){ b.classList.toggle('on', personSlipOpen); b.setAttribute('aria-expanded', personSlipOpen ? 'true' : 'false'); }
+      renderPersonSlip();
+    }
+    function setPersonSlipView(v){
+      personSlipView = (v === 'week') ? 'week' : 'cut';
+      renderPersonSlip();
+    }
+    function setPersonSlipPerson(name){
+      personSlipPerson = (typeof name === 'string' && name) ? name : 'All';
+      renderPersonSlip();
     }
 
     /* ================= v2.31 — လူတစ်ယောက်ရဲ့ တစ်နေ့စာ ဘောက်ချာများ + အနိုင်/အရှုံး/အကျန် အချုပ် =================
