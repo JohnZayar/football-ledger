@@ -671,7 +671,7 @@
       .fx-edit:active{ background:var(--gold-soft); }
       .sheet .field input,.sheet .field select{ background:var(--chip); }
       .sheet .fx-2col{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-      .sheet .fx-2col .field{ margin-bottom:12px; }
+      .sheet .fx-2col .field{ margin-bottom:12px; min-width:0; }
       .sheet-scroll{ max-height:82vh; overflow-y:auto; }
       .fx-del-btn{
         width:100%; border:1.5px solid var(--red); background:var(--red-soft); color:var(--red);
@@ -1028,7 +1028,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.50 · versionCode 61</div>
+        <div class="set-version">v2.52 · versionCode 63</div>
       </section>
     </main>
 
@@ -1141,22 +1141,7 @@
         <div class="fx-2col">
           <div class="field">
             <label for="fBody">ဘောဒီ စျေး</label>
-            <input id="fBody" type="text" autocomplete="off" value="1+35" />
-            <div class="fx-price-step">
-              <span class="fx-step-group">
-                <button class="fx-step-btn" type="button" data-fxstep="fBody:main:-1" aria-label="မိန်း လျှော့">−</button>
-                <span class="fx-step-val" id="fBodyMainVal">1</span>
-                <button class="fx-step-btn" type="button" data-fxstep="fBody:main:1" aria-label="မိန်း တိုး">+</button>
-                <span class="fx-step-cap">မိန်း</span>
-              </span>
-              <button class="fx-step-btn fx-sign-btn" type="button" data-fxstep="fBody:sign:0" id="fBodySignBtn" aria-label="လက္ခဏာ ပြောင်း">+</button>
-              <span class="fx-step-group">
-                <button class="fx-step-btn" type="button" data-fxstep="fBody:prar:-1" aria-label="ပြား လျှော့">−</button>
-                <span class="fx-step-val" id="fBodyPrarVal">35</span>
-                <button class="fx-step-btn" type="button" data-fxstep="fBody:prar:1" aria-label="ပြား တိုး">+</button>
-                <span class="fx-step-cap">ပြား</span>
-              </span>
-            </div>
+            <input id="fBody" type="text" autocomplete="off" value="" />
           </div>
           <div class="field">
             <label for="fBodySide">စျေး ပေးတဲ့ဘက်</label>
@@ -1168,22 +1153,7 @@
         </div>
         <div class="field">
           <label for="fOu">ဂိုးပေါင်း စျေး (O/U)</label>
-          <input id="fOu" type="text" autocomplete="off" value="3-55" />
-          <div class="fx-price-step">
-            <span class="fx-step-group">
-              <button class="fx-step-btn" type="button" data-fxstep="fOu:main:-1" aria-label="မိန်း လျှော့">−</button>
-              <span class="fx-step-val" id="fOuMainVal">3</span>
-              <button class="fx-step-btn" type="button" data-fxstep="fOu:main:1" aria-label="မိန်း တိုး">+</button>
-              <span class="fx-step-cap">မိန်း</span>
-            </span>
-            <button class="fx-step-btn fx-sign-btn" type="button" data-fxstep="fOu:sign:0" id="fOuSignBtn" aria-label="လက္ခဏာ ပြောင်း">−</button>
-            <span class="fx-step-group">
-              <button class="fx-step-btn" type="button" data-fxstep="fOu:prar:-1" aria-label="ပြား လျှော့">−</button>
-              <span class="fx-step-val" id="fOuPrarVal">55</span>
-              <button class="fx-step-btn" type="button" data-fxstep="fOu:prar:1" aria-label="ပြား တိုး">+</button>
-              <span class="fx-step-cap">ပြား</span>
-            </span>
-          </div>
+          <input id="fOu" type="text" autocomplete="off" value="" />
         </div>
         <button class="fx-del-btn" id="fixtureDelete" style="display:none">ဒီပွဲစဉ် ဖျက်မည်</button>
         <div class="sheet-actions">
@@ -3405,13 +3375,17 @@
       return map;
     }
 
-    /* v2.37 — ပွဲ စကန်ပြီးလား ("HH:MM" ကို ဖုန်းအချိန် (Yangon) နဲ့ နှိုင်း;
+    /* v2.37 — ပွဲ စကန်ပြီးလား (v2.52: ဘောလုံးနေ့ 12:00 → နောက်နေ့ 10:00 —
+       12:00 မတိုင်ခင် ပွဲချိန် (00:00–11:59) က နောက်နေ့ ကန်တာ; 12:00–23:59
+       က ဒီနေ့ ကန်တာ။ "HH:MM" ကို ဖုန်းအချိန် (Yangon) နဲ့ နှိုင်း;
        ဖတ်မရတဲ့ အချိန်ဆို fail-open: ဘယ်တော့မှ မဖျောက်) */
     function fixtureStarted(mt){
       var m = String(mt.time || '').trim().match(/^(\d{1,2}):(\d{2})$/);
       if (!m) return false;
+      var h = parseInt(m[1], 10), mn = parseInt(m[2], 10);
+      var kickMin = (h < 12 ? (h + 24) * 60 + mn : h * 60 + mn);
       var now = new Date();
-      return (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) <= (now.getHours() * 60 + now.getMinutes());
+      return kickMin <= (now.getHours() * 60 + now.getMinutes());
     }
     /* v2.37 — ပွဲအကုန် ခလုတ် (in-memory; app ပြန်ဖွင့်ရင် OFF ပြန်ဖြစ်) */
     var ledgerShowAll = false;
@@ -4927,10 +4901,9 @@
       document.getElementById('fHomeMm').value = mt ? (mt.homeMm || '') : '';
       document.getElementById('fAway').value = mt ? mt.away : '';
       document.getElementById('fAwayMm').value = mt ? (mt.awayMm || '') : '';
-      document.getElementById('fBody').value = mt ? mt.bodyPrice : '1+35';
+      document.getElementById('fBody').value = mt ? mt.bodyPrice : '';
       document.getElementById('fBodySide').value = mt ? mt.bodySide : 'home';
-      document.getElementById('fOu').value = mt ? mt.ou : '3-55';
-      fxPriceSync('fBody'); fxPriceSync('fOu');
+      document.getElementById('fOu').value = mt ? mt.ou : '';
       document.getElementById('fHomePick').value = mt ? (mt.home || '') : '';
       document.getElementById('fAwayPick').value = mt ? (mt.away || '') : '';
       var del = document.getElementById('fixtureDelete');
