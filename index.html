@@ -476,7 +476,6 @@
       #vSheetLegs .v-line-price[data-vprice]{ cursor:pointer; }
       /* v2.39 — စျေး ပြင် အကွက်လေး (Pho Dec 6 08:39: -[3-50]+): သေးသေး, စျေးတကွက် အလယ် */
       #legPriceOverlay .sheet{ max-height:92dvh; display:flex; flex-direction:column; }
-      #legPriceOverlay #lpPrice{ flex:1 1 auto; min-width:0; width:auto; text-align:center; font-size:20px; font-weight:800; }
       /* v2.40 — ပွဲ စာရွက် သီးသန့် (Pho Dec 6 09:14: ပထမပုံလဲ အမည်ပြင်လိုက်ရင် အဆင်ပြေ):
          ✕ သင်္ကေတပဲ (သေးသေး), လိုင်း တစ်ကြောင်းတည်း (အမည် မကွဲအောင်) — ဘောက်ချာ sheet အတိုင်း */
       #msList .leg-del-btn{ min-width:44px; height:44px; min-height:44px; padding:0 8px; font-size:17px; }
@@ -624,6 +623,18 @@
         background:var(--navy); color:#fff;
       }
       .step-btn:active{ background:var(--navy2); }
+      /* v2.50 — tap-segment price editor (Pho Dec 7 11:42, clock-style):
+         price shows as three tappable segments [main] [sign] [prar] + a
+         per-segment editor (typeable input + −/+ steppers). Compact. */
+      .seg-price{ display:flex; align-items:center; justify-content:center; gap:10px; margin:6px 0 12px; }
+      .seg-part{ min-width:62px; min-height:52px; border-radius:12px; border:1.5px solid var(--line); background:var(--card); color:var(--ink); font-size:30px; font-weight:800; padding:0 10px; }
+      .seg-part.seg-sign{ min-width:50px; }
+      .seg-part.active{ border-color:var(--gold); background:var(--gold); color:#12283f; }
+      .seg-edit{ display:flex; align-items:center; justify-content:center; gap:14px; margin:0 0 4px; }
+      .seg-edit .seg-step{ width:46px; height:46px; border-radius:50%; border:none; font-size:24px; font-weight:800; background:var(--navy); color:#fff; flex:0 0 46px; padding:0; }
+      .seg-edit .seg-step:active{ background:var(--navy2); }
+      .seg-edit .seg-input{ width:104px; text-align:center; font-size:24px; font-weight:800; border:1.5px solid var(--line); border-radius:11px; background:var(--card); color:var(--ink); min-height:46px; padding:0 8px; }
+      .seg-hint{ text-align:center; color:var(--muted); font-size:13px; font-weight:700; margin-bottom:12px; }
       .sheet-actions{ display:flex; gap:10px; }
       .sheet-actions button{ flex:1; border:none; border-radius:11px; min-height:3.1rem; font-size:17px; font-weight:800; }
       .sheet-actions .done{ background:var(--green); color:#fff; }
@@ -1017,7 +1028,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.49 · versionCode 60</div>
+        <div class="set-version">v2.50 · versionCode 61</div>
       </section>
     </main>
 
@@ -1026,11 +1037,17 @@
       <div class="sheet">
         <h3 id="priceSheetTitle">စျေး ပြင်ရန်</h3>
         <div class="sheet-sub" id="priceSheetSub"></div>
-        <div class="stepper">
-          <button class="step-btn" id="priceMinus" aria-label="5 လျှော့">−</button>
-          <div class="big" id="priceBig">3-55</div>
-          <button class="step-btn" id="pricePlus" aria-label="5 တိုး">+</button>
+        <div class="seg-price" id="fxSegRow">
+          <button class="seg-part" type="button" id="fxSegMain" aria-label="မိန်း ပြင်">1</button>
+          <button class="seg-part seg-sign" type="button" id="fxSegSign" aria-label="လက္ခဏာ ပြောင်း">+</button>
+          <button class="seg-part" type="button" id="fxSegPrar" aria-label="ပြား ပြင်">35</button>
         </div>
+        <div class="seg-edit">
+          <button class="seg-step" type="button" id="fxSegMinus" aria-label="လျှော့">−</button>
+          <input class="seg-input" type="text" inputmode="numeric" id="fxSegEdit" autocomplete="off" />
+          <button class="seg-step" type="button" id="fxSegPlus" aria-label="တိုး">+</button>
+        </div>
+        <div class="seg-hint" id="fxSegHint">ပြား ပြင်နေတယ်</div>
         <div class="sheet-actions">
           <button class="close" id="priceClose">ပိတ်မည်</button>
           <button class="done" id="priceDone">သိမ်းမည်</button>
@@ -1354,11 +1371,18 @@
         <h3>စျေး ပြင်</h3>
         <div class="sheet-sub" id="lpSub"></div>
         <div id="lpHead"></div>
-        <div class="fx-price-step">
-          <button class="fx-step-btn" type="button" id="lpMinus" aria-label="ပြား လျှော့">−</button>
-          <input id="lpPrice" type="text" autocomplete="off" />
-          <button class="fx-step-btn" type="button" id="lpPlus" aria-label="ပြား တိုး">+</button>
+        <input id="lpPrice" type="hidden" />
+        <div class="seg-price" id="lpSegRow">
+          <button class="seg-part" type="button" id="lpSegMain" aria-label="မိန်း ပြင်">1</button>
+          <button class="seg-part seg-sign" type="button" id="lpSegSign" aria-label="လက္ခဏာ ပြောင်း">+</button>
+          <button class="seg-part" type="button" id="lpSegPrar" aria-label="ပြား ပြင်">35</button>
         </div>
+        <div class="seg-edit">
+          <button class="seg-step" type="button" id="lpSegMinus" aria-label="လျှော့">−</button>
+          <input class="seg-input" type="text" inputmode="numeric" id="lpSegEdit" autocomplete="off" />
+          <button class="seg-step" type="button" id="lpSegPlus" aria-label="တိုး">+</button>
+        </div>
+        <div class="seg-hint" id="lpSegHint">ပြား ပြင်နေတယ်</div>
         <div class="sheet-actions">
           <button class="close" id="lpCancel">ပိတ်မည်</button>
           <button class="done" id="lpSave">သိမ်းမည်</button>
@@ -2393,13 +2417,6 @@
     }
 
     /* ================= prices ================= */
-    function stepPriceStr(s, dir){
-      var m = String(s).match(/^(.*?)([+-])(\d+)$/);
-      if (!m) return s;
-      var tail = parseInt(m[3], 10) + dir * 5;
-      if (tail < 0) tail = 0;
-      return m[1] + m[2] + tail;
-    }
     function flipSign(s){
       var m = String(s).match(/^(.*?)([+-])(\d+)$/);
       if (!m) return s;
@@ -3026,6 +3043,112 @@
       if (pv) pv.textContent = p ? (p.prar == null ? '–' : String(p.prar)) : '–';
       if (sv) sv.textContent = p ? p.sign : '±';
     }
+    /* v2.50 — tap-segment price editor (Pho Dec 7 11:42, clock-style):
+       the price shows as three tappable segments [main] [sign] [prar] —
+       tap the main to edit the main, tap the prar to edit the prar, tap
+       the sign to flip it (+ ↔ −). One editor instance per sheet; the
+       editor keeps the sheet's price string in sync via onChange, so the
+       existing Save handlers read it unchanged. The editor for the active
+       numeric segment is a typeable input + −/+ steppers (prar ±5 as
+       before, main ±1). Typing is digits-only; main clamps 0–99, prar
+       0–100; the prar stepper clamps 0–100, the main stepper 0–9 (as
+       fxPriceStep does). Bare-sign forms (N+/N−/N=) keep working: an
+       absent part shows '–' and can be typed in. The draw-price forms
+       (=-50 / -50 / 50) are NOT added here (separate queued item). */
+    function makeSegPriceEditor(ids, onChange){
+      var segMain = document.getElementById(ids.segMain);
+      var segSign = document.getElementById(ids.segSign);
+      var segPrar = document.getElementById(ids.segPrar);
+      var edit = document.getElementById(ids.edit);
+      var btnMinus = document.getElementById(ids.btnMinus);
+      var btnPlus = document.getElementById(ids.btnPlus);
+      var hint = ids.hint ? document.getElementById(ids.hint) : null;
+      var ed = { parts: null, active: 'prar' };
+      function cur(){ return ed.parts ? buildFxPrice(ed.parts) : ''; }
+      function renderSegs(){
+        var p = ed.parts;
+        if (segMain) segMain.textContent = p ? (p.main == null ? '–' : String(p.main)) : '–';
+        if (segSign) segSign.textContent = p ? p.sign : '±';
+        if (segPrar) segPrar.textContent = p ? (p.prar == null ? '–' : String(p.prar)) : '–';
+        if (segMain) segMain.classList.toggle('active', ed.active === 'main');
+        if (segPrar) segPrar.classList.toggle('active', ed.active === 'prar');
+        if (hint) hint.textContent = ed.active === 'main' ? 'မိန်း ပြင်နေတယ်' : 'ပြား ပြင်နေတယ်';
+      }
+      function renderEdit(){
+        if (!edit) return;
+        var v = '';
+        if (ed.parts){
+          if (ed.active === 'main') v = (ed.parts.main == null ? '' : String(ed.parts.main));
+          else v = (ed.parts.prar == null ? '' : String(ed.parts.prar));
+        }
+        if (edit.value !== v) edit.value = v;
+      }
+      function render(){ renderSegs(); renderEdit(); }
+      function emit(){ if (onChange) onChange(cur()); }
+      function setPrice(s){
+        var p = parseFxPrice(s);
+        if (!p) return;
+        ed.parts = { main: p.main, sign: p.sign, prar: p.prar, eq: p.eq };
+        render(); emit();
+      }
+      function stepActive(dir){
+        if (!ed.parts) return;
+        var p = ed.parts;
+        if (ed.active === 'main'){
+          var wasNull = (p.main == null);
+          var mn = (wasNull ? 0 : p.main) + dir;
+          if (mn < 0) mn = 0; if (mn > 9) mn = 9;
+          p.main = (wasNull && mn === 0) ? null : mn;
+          if (p.eq && mn > 0) p.eq = false;
+        } else {
+          var prWasNull = (p.prar == null);
+          var pr = (prWasNull ? 0 : p.prar) + dir * 5;
+          if (pr < 0) pr = 0; if (pr > 100) pr = 100;
+          if (!(prWasNull && pr === 0)){
+            if (p.sign === '=') p.sign = '+';
+            p.prar = pr;
+          }
+        }
+        render(); emit();
+      }
+      function onEditInput(){
+        if (!edit || !ed.parts) return;
+        var raw = String(edit.value).replace(/\D/g, '');
+        var n = raw === '' ? null : parseInt(raw, 10);
+        if (n != null){
+          if (ed.active === 'main'){ if (n > 99) n = 99; }
+          else if (n > 100) n = 100;
+        }
+        var p = ed.parts;
+        if (ed.active === 'main'){
+          p.main = n;
+          if (p.eq && n != null && n > 0) p.eq = false;
+        } else {
+          p.prar = n;
+          if (n != null && p.sign === '=') p.sign = '+';
+        }
+        var shown = (n == null ? '' : String(n));
+        if (edit.value !== shown) edit.value = shown;
+        renderSegs(); emit();
+      }
+      if (segMain) segMain.addEventListener('click', function(){
+        ed.active = 'main'; render();
+        if (edit && typeof edit.focus === 'function') edit.focus();
+      });
+      if (segPrar) segPrar.addEventListener('click', function(){
+        ed.active = 'prar'; render();
+        if (edit && typeof edit.focus === 'function') edit.focus();
+      });
+      if (segSign) segSign.addEventListener('click', function(){
+        if (!ed.parts) return;
+        ed.parts.sign = ed.parts.sign === '+' ? '-' : '+';
+        renderSegs(); emit();
+      });
+      if (edit) edit.addEventListener('input', onEditInput);
+      if (btnMinus) btnMinus.addEventListener('click', function(){ stepActive(-1); });
+      if (btnPlus) btnPlus.addEventListener('click', function(){ stepActive(1); });
+      return { set: setPrice, get: cur, render: render };
+    }
     (function(){
       var i, b, parts;
       var commBtns = document.querySelectorAll('[data-comm]');
@@ -3125,11 +3248,12 @@
 
     function fillPersonSelects(){
       var prevBoard = boardPerson.value;
-      var opts = people.map(function(p){ return '<option value="' + esc(p.name) + '">' + esc(p.name) + '</option>'; }).join('');
+      var sp = sortedPeople(people); /* v2.50 — pickers in ABCD order too */
+      var opts = sp.map(function(p){ return '<option value="' + esc(p.name) + '">' + esc(p.name) + '</option>'; }).join('');
       boardPerson.innerHTML = '<option value="__add__">+ လူသစ်...</option>' + opts;
       var hasPrev = false;
       people.forEach(function(p){ if (p.name === prevBoard) hasPrev = true; });
-      boardPerson.value = hasPrev ? prevBoard : (people.length ? people[0].name : '__add__');
+      boardPerson.value = hasPrev ? prevBoard : (sp.length ? sp[0].name : '__add__');
       var all = '<option value="">အားလုံး</option>' + opts;
       document.getElementById('ledgerPerson').innerHTML = all;
       document.getElementById('voucherPerson').innerHTML = all;
@@ -3413,29 +3537,26 @@
     /* ================= price stepper sheet ================= */
     var priceOverlay = document.getElementById('priceOverlay');
     var priceCtx = null;
+    /* v2.50 — tap-segment editor (Pho Dec 7 11:42): [main] [sign] [prar];
+       the old −/+ prar-only pair is gone. Default active segment is prar,
+       so the steppers still step the prar by 5 until the main is tapped. */
+    var fxSegEd = makeSegPriceEditor(
+      { segMain: 'fxSegMain', segSign: 'fxSegSign', segPrar: 'fxSegPrar', edit: 'fxSegEdit', btnMinus: 'fxSegMinus', btnPlus: 'fxSegPlus', hint: 'fxSegHint' },
+      function(s){ if (priceCtx) priceCtx.value = s; });
     function openPriceSheet(mid, kind){
       var mt = matchById(mid); if (!mt) return;
       priceCtx = { mid: mid, kind: kind, value: kind === 'ou' ? mt.ou : mt.bodyPrice, orig: kind === 'ou' ? mt.ou : mt.bodyPrice };
       document.getElementById('priceSheetTitle').textContent = kind === 'ou' ? 'ဂိုးပေါင်း စျေး (O/U)' : 'ဘောဒီ စျေး';
       document.getElementById('priceSheetSub').textContent = teamShort(mt.home) + ' vs ' + teamShort(mt.away) + ' · ' + mt.time;
-      document.getElementById('priceBig').textContent = priceCtx.value;
+      fxSegEd.set(priceCtx.value);
       priceOverlay.classList.add('open');
     }
-    document.getElementById('priceMinus').addEventListener('click', function(){
-      if (!priceCtx) return;
-      priceCtx.value = stepPriceStr(priceCtx.value, -1);
-      document.getElementById('priceBig').textContent = priceCtx.value;
-    });
-    document.getElementById('pricePlus').addEventListener('click', function(){
-      if (!priceCtx) return;
-      priceCtx.value = stepPriceStr(priceCtx.value, 1);
-      document.getElementById('priceBig').textContent = priceCtx.value;
-    });
     document.getElementById('priceClose').addEventListener('click', function(){ priceOverlay.classList.remove('open'); priceCtx = null; });
     document.getElementById('priceDone').addEventListener('click', function(){
       if (!priceCtx) return;
       var mt = matchById(priceCtx.mid);
       var oldP = priceCtx.orig, newP = priceCtx.value;
+      if (!parseFxPrice(newP)){ toast('စျေး မှားနေတယ်'); return; }
       if (mt && newP !== oldP){
         /* v2.49 — fixture စျေး ပြောင်းရုံနဲ့ သိမ်းပြီးသား ကွက်တွေရဲ့ စျေး
            လုံးဝ မလိုက်တော့ဘူး (Pho Dec 7: ၇ နာရီ 1+40 နဲ့ ထိုးထားတဲ့ ကွက်
@@ -3793,9 +3914,13 @@
     });
     /* v2.35 — စာကြောင်း ပြင် sheet wiring */
     document.getElementById('lePrice').addEventListener('input', function(){ fxPriceSync('lePrice'); });
-    /* v2.39 — စျေး ပြင် အကွက်လေး wiring: -/+ က ပြား ±5 ပဲ (မိန်း/လက္ခဏာ မထိ) */
-    document.getElementById('lpMinus').addEventListener('click', function(){ lpStep(-1); });
-    document.getElementById('lpPlus').addEventListener('click', function(){ lpStep(1); });
+    /* v2.50 — စျေး ပြင် အကွက်လေး: tap-segment editor (Pho Dec 7 11:42) —
+       [main] [sign] [prar]; the old −/+ prar-only pair is gone. The hidden
+       #lpPrice input mirrors the editor so lpSave (and its tests) read
+       the price exactly as before. */
+    var lpSegEd = makeSegPriceEditor(
+      { segMain: 'lpSegMain', segSign: 'lpSegSign', segPrar: 'lpSegPrar', edit: 'lpSegEdit', btnMinus: 'lpSegMinus', btnPlus: 'lpSegPlus', hint: 'lpSegHint' },
+      function(s){ document.getElementById('lpPrice').value = s; });
     document.getElementById('lpCancel').addEventListener('click', closeLegPriceSheet);
     document.getElementById('lpSave').addEventListener('click', function(){
       var v = vouchers[legPriceCtx.vidx];
@@ -3890,9 +4015,38 @@
     });
 
     /* ================= people ================= */
+    /* v2.50 — လူစာရင်း ABCD အစဉ် (Pho Dec 7 11:45): ထိုးသား A–Z အရင်၊
+       အကန်ဒိုင် (Dealer) အမြဲ အောက်ဆုံး; အုပ်စုတစ်ခုချင်းစီထဲမှာ အမည်
+       A–Z (Burmese names in Burmese alphabetical order via localeCompare
+       'my'; Latin names case-insensitive via the same call, with a
+       code-unit fallback). Display order ONLY — totals, commissions and
+       the underlying people array never change. */
+    function nameCmp(a, b){
+      var an = String(a == null ? '' : a), bn = String(b == null ? '' : b);
+      var c = an.localeCompare(bn, 'my');
+      if (c !== 0) return c;
+      return an < bn ? -1 : (an > bn ? 1 : 0);
+    }
+    function personCmp(a, b){
+      var ka = (a.type === 'အကန်ဒိုင်') ? 1 : 0, kb = (b.type === 'အကန်ဒိုင်') ? 1 : 0;
+      if (ka !== kb) return ka - kb;
+      return nameCmp(a.name, b.name);
+    }
+    function sortedPeople(list){ return list.slice().sort(personCmp); }
+    function groupNameCmp(a, b){
+      var ka = isHedgePerson(a) ? 1 : 0, kb = isHedgePerson(b) ? 1 : 0;
+      if (ka !== kb) return ka - kb;
+      return nameCmp(a, b);
+    }
     function renderPeople(){
       var el = document.getElementById('peopleList');
-      el.innerHTML = people.map(function(p, idx){
+      /* v2.50 — display order is ABCD (bettors A–Z first, dealers last);
+         data-idx stays the ORIGINAL people[] index so long-press edit
+         still targets the right person. */
+      var order = people.map(function(p, idx){ return { p: p, idx: idx }; });
+      order.sort(function(a, b){ return personCmp(a.p, b.p); });
+      el.innerHTML = order.map(function(it){
+        var p = it.p, idx = it.idx;
         var mine = dayVouchers().filter(function(v){ return v.person === p.name; });
         var total = mine.reduce(function(s,v){ return s + voucherTotal(v); }, 0);
         var minis = mine.length ? mine.map(function(v){
@@ -4194,14 +4348,18 @@
        မတူလို့ (အတန်း +9,650 ဖြစ်ရင် ကိုယ် -9,850, မဟုတ် -9,650). */
     function sumViewRows(iso){
       var all = dailySummary(iso), rows = [];
+      /* v2.50 — rows in ABCD order (bettors A–Z first, dealers last),
+         same as the People list. Totals/signs unchanged (v2.15/v2.43). */
+      function byName(a, b){ return nameCmp(a[0], b[0]); }
       if (sumView === 'all'){
         /* v2.20 — All (Pho Dec 4 22:24, "All total မမြင်ရလို့"): ONE table,
-           bettors first (first-appearance order), then hedge bookies.
-           Rows stay as-is (v2.15 sign rule); the Daily Total (-sum) and
-           the Weekly day rows (-t) then cover bettors + hedge COMBINED. */
-        for (var i=0;i<all.length;i++) if (!isHedgePerson(all[i][0])) rows.push([all[i][0], all[i][1]]);
-        for (var j=0;j<all.length;j++) if (isHedgePerson(all[j][0])) rows.push([all[j][0], all[j][1]]);
-        return rows;
+           bettors first, then hedge bookies. Rows stay as-is (v2.15 sign
+           rule); the Daily Total (-sum) and the Weekly day rows (-t) then
+           cover bettors + hedge COMBINED. */
+        var bet = [], hed = [];
+        for (var i=0;i<all.length;i++){ if (isHedgePerson(all[i][0])) hed.push([all[i][0], all[i][1]]); else bet.push([all[i][0], all[i][1]]); }
+        bet.sort(byName); hed.sort(byName);
+        return bet.concat(hed);
       }
       for (var i=0;i<all.length;i++){
         var isH = isHedgePerson(all[i][0]);
@@ -4209,6 +4367,7 @@
         if (sumView === 'hedge' && !isH) continue;
         rows.push([all[i][0], all[i][1]]);
       }
+      rows.sort(byName);
       return rows;
     }
     /* v2.24 — ကိုယ် (Pho) ရဲ့ Daily Total, ကော်မရှင် ပါ (Pho Dec 5):
@@ -4532,6 +4691,10 @@
           byPerson[v.person].push({ v: v, l: l });
         });
       });
+      /* v2.50 — groups in ABCD order (bettors A–Z first, dealers last),
+         same as the People list. Sorted HERE (single source) so the
+         render and the group-total tap (data-ms-group index) agree. */
+      groups.sort(function(a, b){ return groupNameCmp(a.person, b.person); });
       return groups;
     }
     function openMatchSheet(mid){
@@ -4614,7 +4777,7 @@
       legPriceCtx = { vidx: vidx, lidx: lidx };
       document.getElementById('lpSub').textContent = v.person + ' · ' + dateLabel(v.date || DEFAULT_DATE) + ' · ' + v.time;
       document.getElementById('lpHead').innerHTML = '<div class="v-leg">' + legLine(l, { short: true }) + '</div>';
-      document.getElementById('lpPrice').value = l.price || '';
+      lpSegEd.set(l.price || '');
       document.getElementById('legPriceOverlay').classList.add('open');
       if (typeof lang === 'string' && lang === 'en') applyI18n();
     }
@@ -4622,19 +4785,6 @@
       document.getElementById('legPriceOverlay').classList.remove('open');
       legPriceCtx = { vidx: -1, lidx: -1 };
     }
-    function lpStep(dir){
-      var el = document.getElementById('lpPrice'); if (!el) return;
-      var p = parseFxPrice(el.value);
-      if (!p) return;
-      var prWasNull = (p.prar == null);
-      var pr = (prWasNull ? 0 : p.prar) + dir * 5;
-      if (pr < 0) pr = 0; if (pr > 95) pr = 95;
-      if (prWasNull && pr === 0) return;
-      if (p.sign === '=') p.sign = '+';
-      p.prar = pr;
-      el.value = buildFxPrice(p);
-    }
-
     /* ================= fixtures / results / prices ================= */
     function groupedMatches(renderRow){
       var html = '', lastLeague = null;
