@@ -308,32 +308,28 @@
         min-height:2.2rem;
       }
       .ledger-showall-btn.on{ background:#f5b301; border-color:#f5b301; color:#1a1200; }
-      /* v2.53 — လူအချုပ် person slip (Weekly summary): button mirrors
-         .ledger-showall-btn; .ps-seg mirrors .seg (own classes because
-         §0 requires zero class="seg" inside #page-weekly) */
-      .ps-btn{
-        flex:none; font-size:13.5px; font-weight:700; padding:3px 10px;
-        border-radius:9px; border:1.5px solid var(--line); background:var(--card); color:var(--ink);
-        min-height:2.2rem;
-      }
-      .ps-btn.on{ background:#f5b301; border-color:#f5b301; color:#1a1200; }
-      .ps-head{ display:flex; align-items:center; gap:8px; margin-top:10px; }
-      .ps-seg{ display:flex; background:var(--chip); border:1.5px solid var(--line); border-radius:10px; overflow:hidden; flex:none; margin:10px 0 6px; }
-      .ps-seg-btn{ border:none; background:transparent; color:var(--ink); font-weight:700; font-size:14.5px; padding:5px 13px; min-height:2.3rem; }
-      .ps-seg-btn.on{ background:var(--navy); color:#fff; }
-      .ps-scroll{ overflow-x:auto; }
-      .ps-table{ width:100%; border-collapse:collapse; font-size:13px; }
-      .ps-table th, .ps-table td{ padding:5px 6px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
-      .ps-table th:first-child, .ps-table td:first-child{ text-align:left; }
-      .ps-table th{ color:var(--muted); font-size:12px; }
-      .ps-table th span{ font-size:11px; font-weight:400; }
-      .ps-table td.tot{ font-weight:700; }
-      .ps-table tr.grand td{ font-weight:700; border-top:2px solid var(--line); }
-      .ps-cut-title{ font-size:13px; font-weight:700; color:#f0b429; margin:12px 0 6px; }
-      /* v2.53b — လူအချုပ် လူ filter: Cut/Week toggle + လူ dropdown တစ်တန်း
-         (.ps-seg rule untouched — its own margin stays) */
-      .ps-ctl{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-      .ps-person{ flex:1; min-width:120px; font-size:13.5px; font-weight:700; padding:4px 8px; border-radius:9px; border:1.5px solid var(--line); background:var(--card); color:var(--ink); min-height:2.2rem; }
+      /* v2.54 — လူအချုပ် person page (Pho Dec 8 00:10): v2.53 slip က ကြမ်း
+         လို့ ("ကြမ်းလိုက်တာ — ဇယားလေးဘာလေးနဲ့တောင်မလုပ်ပေးတော့ဘူး")၊ Daily
+         Ledger 1D Total ပုံစံ အတိုင်း သပ်သပ် ရပ်ရပ် ဇယား နဲ့ ကိုယ်ပိုင်
+         စာမျက်နှာ အပြည့် — bordered grid (.pp-table mirrors Daily
+         Ledger's table.rep), name + badge, day columns, Total, Cut/Week
+         toggle, AllTotal row. Weekly အောက်မှာ ကပ်မဖွင့်တော့ဘူး. */
+      .pp-head{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+      .pp-head .page-title{ margin:0; font-size:15px; flex:none; }
+      .pp-seg{ display:flex; background:var(--chip); border:1.5px solid var(--line); border-radius:10px; overflow:hidden; flex:none; }
+      .pp-seg-btn{ border:none; background:transparent; color:var(--ink); font-weight:700; font-size:14.5px; padding:5px 13px; min-height:2.3rem; }
+      .pp-seg-btn.on{ background:var(--navy); color:#fff; }
+      .pp-week{ font-size:13px; color:var(--muted); font-weight:600; margin-bottom:10px; }
+      .pp-scroll{ overflow-x:auto; border:1px solid var(--line); border-radius:8px; }
+      .pp-table{ border-collapse:collapse; width:100%; font-size:12px; }
+      .pp-table th, .pp-table td{ border:1px solid var(--line); padding:6px 3px; text-align:center; white-space:nowrap; }
+      .pp-table thead th{ background:var(--chip); color:var(--ink); font-size:12px; }
+      .pp-table thead th span{ font-size:11px; font-weight:400; }
+      .pp-table td.name-cell{ text-align:left; font-weight:700; font-size:12px; padding:6px 4px; }
+      .pp-table td.name-cell .pp-badge{ display:block; margin-top:2px; width:fit-content; font-size:9px; font-weight:700; padding:1px 5px; border-radius:6px; background:var(--chip); color:var(--muted); }
+      .pp-table td.tot{ font-weight:700; }
+      .pp-table tr.grand td{ font-weight:700; border-top:2px solid var(--line); }
+      .pp-cut-title{ font-size:13px; font-weight:700; color:#f0b429; margin:12px 0 6px; }
       #limiteArea{ flex:none; }
       #limiteArea.editing{ flex:1 1 100%; }
       .limite-box{
@@ -985,10 +981,11 @@
           <h2 class="page-title">တပတ်စာ အချုပ်</h2>
           <div class="sum-view-wrap">
             <button class="sum-view-btn" type="button" aria-haspopup="true" aria-expanded="false"><span class="sum-view-label">ထိုးသားစာရင်း</span> ▾</button>
-            <div class="sum-view-menu" role="menu">
+            <div class="sum-view-menu" role="menu" id="weeklyViewMenu">
               <button class="sum-view-opt" type="button" data-view="bettor">ထိုးသားစာရင်း</button>
               <button class="sum-view-opt" type="button" data-view="hedge">ဒိုင်စာရင်း</button>
               <button class="sum-view-opt" type="button" data-view="all">All</button>
+              <div id="weeklyPersonOpts"></div>
             </div>
           </div>
         </div>
@@ -1001,19 +998,22 @@
           </select>
         </div>
         <div class="sum-card" id="weeklyTable"></div>
-        <div class="ps-head">
-          <button type="button" class="ps-btn" id="personSlipBtn" aria-expanded="false">လူအချုပ်</button>
-        </div>
-        <div id="personSlip" hidden>
-          <div class="ps-ctl">
-            <div class="ps-seg" role="group" aria-label="လူအချုပ် အမျိုးအစား">
-              <button type="button" class="ps-seg-btn on" id="psCutBtn">ဖြတ်</button>
-              <button type="button" class="ps-seg-btn" id="psWeekBtn">တပတ်</button>
-            </div>
-            <select id="personSlipPerson" class="ps-person" aria-label="လူ ရွေးရန်"><option value="All">All</option></select>
+      </section>
+
+      <!-- ======= လူအချုပ် (Weekly person page, v2.54 — Pho Dec 8 00:10:
+             v2.53 slip က ကြမ်းလို့, Daily Ledger 1D Total ပုံစံ သပ်သပ်
+             ဇယား နဲ့ ကိုယ်ပိုင် စာမျက်နှာ အပြည့်; Weekly dropdown က လူ
+             ရွေးမှ ဒီကို ရောက်; drawer item မရှိဘူး, drawer ကနေ ပြန်သွား) ======= -->
+      <section class="page" id="page-person">
+        <div class="pp-head">
+          <h2 class="page-title">လူအချုပ်</h2>
+          <div class="pp-seg" role="group" aria-label="လူအချုပ် အမျိုးအစား">
+            <button type="button" class="pp-seg-btn on" id="ppCutBtn">ဖြတ်</button>
+            <button type="button" class="pp-seg-btn" id="ppWeekBtn">တပတ်</button>
           </div>
-          <div id="personSlipTables"></div>
         </div>
+        <div class="pp-week"><span id="personWeekLabel"></span></div>
+        <div id="personTable"></div>
       </section>
 
       <!-- ======= ပွဲစဉ် (ရလဒ် + ပေါက်စျေး အပါ) ======= -->
@@ -1070,7 +1070,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.53 · versionCode 64</div>
+        <div class="set-version">v2.54 · versionCode 65</div>
       </section>
     </main>
 
@@ -4492,6 +4492,14 @@
       for (var i=0;i<labels.length;i++) labels[i].textContent = name;
       var opts = document.querySelectorAll('.sum-view-opt');
       for (var j=0;j<opts.length;j++) opts[j].classList.toggle('on', opts[j].dataset.view === sumView);
+      /* v2.54 — Weekly label က ရွေးထားတဲ့ လူ နာမည် (All ဆို group နာမည်
+         အတိုင်း); လူ option တွေကို .on ပေး. labels[0] = Daily, labels[1] =
+         Weekly (document order — page-daily က page-weekly အရှေ့ မှာ).
+         Person options က document-level query နဲ့ စစ်တယ် (wrap ရဲ့
+         querySelectorAll မဟုတ် — stub DOM တွေမှာ wrap.querySelectorAll
+         မရှိလို့ renderWeekly ခေါ်တိုင်း မပျက်အောင်). */
+      if (labels.length > 1) labels[1].textContent = (weeklyPerson !== 'All') ? weeklyPerson : name;
+      for (var k=0;k<opts.length;k++) if (opts[k].dataset.person) opts[k].classList.toggle('on', opts[k].dataset.person === weeklyPerson);
       closeSumViewMenus();
     }
     function closeSumViewMenus(){
@@ -4502,7 +4510,7 @@
     }
     function setSumView(v){
       sumView = (v === 'hedge') ? 'hedge' : (v === 'all') ? 'all' : 'bettor';
-      personSlipPerson = 'All'; /* v2.53b — view ပြောင်းရင် လူ filter All ပြန်ဖြစ် (Pho Dec 7 23:18) */
+      weeklyPerson = 'All'; /* v2.54 — view ပြောင်းရင် လူ ရွေးတာ All ပြန်ဖြစ် (Pho Dec 8 00:10) */
       persist();
       syncSumViewBtns();
       renderDaily(); renderWeekly();
@@ -4532,11 +4540,9 @@
       document.getElementById('dailyDate').value = this.value;
       renderDaily(); renderWeekly();
     });
-    /* v2.53 — လူအချုပ် ခလုတ် + ဖြတ်/တပတ် toggle */
-    document.getElementById('personSlipBtn').addEventListener('click', function(){ setPersonSlipOpen(!personSlipOpen); });
-    document.getElementById('psCutBtn').addEventListener('click', function(){ setPersonSlipView('cut'); });
-    document.getElementById('psWeekBtn').addEventListener('click', function(){ setPersonSlipView('week'); });
-    document.getElementById('personSlipPerson').addEventListener('change', function(){ setPersonSlipPerson(this.value); });
+    /* v2.54 — လူအချုပ် စာမျက်နှာ ဖြတ်/တပတ် toggle (Pho Dec 8 00:10) */
+    document.getElementById('ppCutBtn').addEventListener('click', function(){ setPersonView('cut'); });
+    document.getElementById('ppWeekBtn').addEventListener('click', function(){ setPersonView('week'); });
     /* v2.16 — စာမျက်နှာ tab ဖြုတ်ပြီး (Pho Dec 4 14:39, "တပတ်စာအချုပ်ကိုခွဲ"):
        Daily / Weekly ကြား drawer ကနေပဲ သွားတယ်. view toggle က v2.18 မှာ dropdown ဖြစ်သွားတယ်. */
     /* v2.18 — အချုပ် view dropdown (Pho Dec 4 14:56, DROPDOWNနဲ့): ခလုတ် တစ်ခုတည်း —
@@ -4613,127 +4619,129 @@
       }
       html += '<div class="sum-row total"><span class="s-name">Total</span><span class="s-val">' + signedHtml(total) + '</span></div>';
       document.getElementById('weeklyTable').innerHTML = html;
-      renderPersonSlip(); /* v2.53 — လူအချုပ် slip ကို weeklyDate / view ပြောင်းတိုင်း ပြန်ဆွဲ */
+      rebuildWeeklyPersonOptions(monday); /* v2.54 — Weekly dropdown လူ options ကို weeklyDate / view ပြောင်းတိုင်း ပြန်ဆွဲ (အပတ်ထဲ ရှိတဲ့ လူပဲ); လူ မရှိတော့ရင် All ပြန်ဖြစ် */
+      renderPersonPage(); /* v2.54 — လူအချုပ် စာမျက်နှာ ဖွင့်ထားရင် အပတ် ပြောင်းတိုင်း ပြန်ဆွဲ (All ဆို ရှင်း) */
     }
 
-    /* ================= v2.53 — လူအချုပ် person slip (Weekly summary) =================
-       Pho Dec 7 22:38-22:52: "ဒီဖိုင်မှာခလုတ်တခုလောက်ထပ်ထည့်ပေးပါ" +
-       "ဒီလိုမျိုး Daily အချုပ်စာရင်းဖိုင်ထည့်ဖို့" + "သူက တပတ်စာ
-       အချုပ်မှာထည့်ရမှာ" + "DailyLedger ထဲက Note စာရင်းမဟုတ်ဘူး
-       1D စာရင်းမျိုးထည့်မှာ" + "သူ့အတိုင်းပဲ Cut week" + "ခလုတ်
-       နှိပ်မှ ပေါ်". Daily Ledger ရဲ့ 1D Total ပုံစံ အတိုင်း (NOT Note):
-       ခလုတ် နှိပ်မှ ပေါ်တဲ့ လူတစ်ယောက်ချင်း တပတ်စာ slip — ဖြတ် (Mon-Thu /
-       Fri-Sun, ၂ ရွက်) ဒါမှမဟုတ် တပတ် (Mon-Sun, ၁ ရွက်). Cell = အဲ့ လူရဲ့
-       အဲ့နေ့ Daily အချုပ် အတန်း တန်ဖိုး အတိုင်း (sumViewRows, post-commission);
-       အလွတ် = —. Row Total = အဲ့ အတန်း နေ့တွေ ပေါင်း. Grand အတန်း =
-       ကိုယ့် Daily Total (phoDailyTotal) — Weekly နေ့အတန်း နဲ့ တန်ဖိုး
-       အတူတူ; Grand Total = Weekly Total. လူကို ဖြတ်အလိုက် စစ်
-       (Daily Ledger td1RowPeople အတိုင်း — အဲ့ ဖြတ်မှာ တန်ဖိုး ရှိတဲ့
-       လူပဲ အဲ့ ရွက်မှာ ပေါ်တယ်). */
-    var personSlipOpen = false;
-    var personSlipView = 'cut';
-    var personSlipPerson = 'All'; /* v2.53b — လူအချုပ် လူ filter (in-memory): 'All' = လူအကုန်, တခြား = အဲ့ လူတစ်ယောက်တည်း */
-    function personSlipMonday(){
+    /* ================= v2.54 — လူအချုပ် person page (Pho Dec 8 00:10) =================
+       Pho corrected v2.53 twice (Dec 7 23:56 + Dec 8 00:10): the attached
+       slip is WRONG — "ကြမ်းလိုက်တာ — ဇယားလေးဘာလေးနဲ့တောင်မလုပ်ပေးတော့ဘူး"
+       (Daily Ledger's 1D Total is NEAT — "Ledgerမှာသပ်ရပ်နေရော"). The
+       person view is its OWN FULL PAGE with a NEAT TABLE modeled EXACTLY
+       on the Daily Ledger's 1D Total (bordered grid, Name + Player/Dealer
+       badge, day columns, Total column, Cut/Week toggle, AllTotal row).
+       Selection lives INSIDE the Weekly page's existing view dropdown
+       (the "All" button): groups -> current weekly form; a person ->
+       this page (no drawer item — back via the drawer). Cell = that
+       person's Daily အချုပ် row value for that day (sumViewRows,
+       post-commission — settlement NOT recomputed); empty day = —; row
+       Total = the person's OWN sum (no sign flip — Pho Dec 7 23:59:
+       ZZ Mon +50,000 / Tue −35,000 -> Total +15,000, NOT 25,000). */
+    var weeklyPerson = 'All'; /* v2.54 — in-memory: 'All' = group view, တခြား = ရွေးထားတဲ့ လူ နာမည် */
+    var personView = 'cut'; /* v2.54 — လူအချုပ် စာမျက်နှာ ဖြတ်/တပတ် toggle, default ဖြတ် */
+    function weeklyPersonNames(monday){
+      var names = [];
+      for (var i = 0; i < 7; i++){
+        var day = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+        sumViewRows(dateToIso(day)).forEach(function(r){
+          if (names.indexOf(r[0]) < 0) names.push(r[0]);
+        });
+      }
+      names.sort(groupNameCmp);
+      return names;
+    }
+    function personDayValue(name, iso){
+      var rows = sumViewRows(iso);
+      for (var i = 0; i < rows.length; i++) if (rows[i][0] === name) return rows[i][1];
+      return null;
+    }
+    function ppNum(v){ return v === 0 ? '—' : signedHtml(v); }
+    function ppShortD(d){ var p = d.split('-'); return Number(p[1]) + '/' + Number(p[2]); }
+    function ppDow(d){ var p = d.split('-'); return weekdays()[new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay()]; }
+    function ppSlipTable(dates, dayVals, name, label){
+      var head = '<div class="pp-cut-title">' + esc(label) + '</div>';
+      var badge = isHedgePerson(name) ? 'အကန်ဒိုင်' : 'ထိုးသား';
+      var cells = '', total = 0;
+      dates.forEach(function(d){
+        var v = (dayVals[name] && dayVals[name][d]) || 0;
+        total += v;
+        cells += '<td>' + ppNum(v) + '</td>';
+      });
+      var gCells = dates.map(function(d){ return '<td><b>' + ppNum((dayVals[name] && dayVals[name][d]) || 0) + '</b></td>'; }).join('');
+      var headRow = dates.map(function(d){ return '<th>' + ppDow(d) + '<br><span>' + ppShortD(d) + '</span></th>'; }).join('');
+      return head + '<div class="pp-scroll"><table class="pp-table"><thead><tr><th>အမည်</th>' + headRow + '<th>Total</th></tr></thead><tbody>' +
+        '<tr><td class="name-cell">' + esc(name) + '<span class="pp-badge">' + badge + '</span></td>' + cells + '<td class="tot">' + signedHtml(total) + '</td></tr>' +
+        '<tr class="grand"><td class="name-cell">AllTotal</td>' + gCells + '<td class="tot">' + signedHtml(total) + '</td></tr>' +
+        '</tbody></table></div>';
+    }
+    function renderPersonPage(){
+      var el = document.getElementById('personTable');
+      if (!el) return;
       var wSel = document.getElementById('weeklyDate');
       var selIso = (wSel && wSel.value) || document.getElementById('dailyDate').value || currentDate;
       var base = isoToDate(selIso);
-      return new Date(base.getFullYear(), base.getMonth(), base.getDate() - ((base.getDay() + 6) % 7));
-    }
-    function psNum(v){ return v === 0 ? '—' : signedHtml(v); }
-    function psShortD(d){ var p = d.split('-'); return Number(p[1]) + '/' + Number(p[2]); }
-    function psDow(d){ var p = d.split('-'); return weekdays()[new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay()]; }
-    function psSlipTable(dates, dayVals, people, label, single){
-      var head = '<div class="ps-cut-title">' + esc(label) + '</div>';
-      if (!people.length) return head + '<div class="empty-note" style="padding:14px 10px;">ဒီဖြတ်အတွက် စာရင်း မရှိသေးပါ</div>';
-      var rows = '';
-      people.forEach(function(name){
-        var cells = '', total = 0;
-        dates.forEach(function(d){
-          var v = (dayVals[name] && dayVals[name][d]) || 0;
-          total += v;
-          cells += '<td>' + psNum(v) + '</td>';
-        });
-        rows += '<tr><td>' + esc(name) + '</td>' + cells + '<td class="tot">' + signedHtml(total) + '</td></tr>';
-      });
-      /* v2.53b — grand: All ဆို ကိုယ့် Daily Total (phoDailyTotal, အရင်အတိုင်း);
-         တစ်ယောက် ရွေးထားရင် အဲ့ လူ့ နေ့တန်ဖိုးရဲ့ ပြောင်းပြန် (−row): ကိုယ့်ဘက်
-         အဲ့ လူကနေ ရတာ (bettor row = applyComm ပေါင်း, hedge row = −applyComm
-         ပေါင်းမို့ နှစ်ဘက် လုံး −row = ကိုယ့် net, v2.43) — All မှာ Weekly
-         Total နဲ့ တန်တယ်, တစ်ယောက်မှာ −အဲ့ လူရဲ့ Total နဲ့ တန်တယ်. */
-      var gVals = dates.map(function(d){ return single ? -((dayVals[single] && dayVals[single][d]) || 0) : phoDailyTotal(d); });
-      var gCells = gVals.map(function(g){ return '<td>' + signedHtml(g) + '</td>'; }).join('');
-      var gTotal = gVals.reduce(function(s, g){ return s + g; }, 0);
-      rows += '<tr class="grand"><td>Total</td>' + gCells + '<td class="tot">' + signedHtml(gTotal) + '</td></tr>';
-      var headRow = dates.map(function(d){ return '<th>' + psDow(d) + '<br><span>' + psShortD(d) + '</span></th>'; }).join('');
-      return head + '<div class="ps-scroll"><table class="ps-table"><thead><tr><th>အမည်</th>' + headRow + '<th>Total</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
-    }
-    function renderPersonSlip(){
-      if (!personSlipOpen) return;
-      var slip = document.getElementById('personSlip');
-      if (!slip) return;
-      var monday = personSlipMonday();
+      var monday = new Date(base.getFullYear(), base.getMonth(), base.getDate() - ((base.getDay() + 6) % 7));
+      var sun = new Date(monday); sun.setDate(sun.getDate() + 6);
+      var lab = document.getElementById('personWeekLabel');
+      if (lab) lab.textContent = 'တပတ် · ' + ppDow(dateToIso(monday)) + ' ' + ppShortD(dateToIso(monday)) + ' ~ ' + ppDow(dateToIso(sun)) + ' ' + ppShortD(dateToIso(sun));
+      var cb = document.getElementById('ppCutBtn'), wb = document.getElementById('ppWeekBtn');
+      if (cb) cb.classList.toggle('on', personView === 'cut');
+      if (wb) wb.classList.toggle('on', personView === 'week');
+      if (weeklyPerson === 'All'){ el.innerHTML = ''; return; }
       var dayAt = function(i){ var d = new Date(monday); d.setDate(d.getDate() + i); return dateToIso(d); };
       var weekDays = [0, 1, 2, 3, 4, 5, 6].map(dayAt);
-      var dayVals = {}, names = [];
+      var dayVals = {};
       weekDays.forEach(function(d){
         sumViewRows(d).forEach(function(r){
           if (!dayVals[r[0]]) dayVals[r[0]] = {};
           dayVals[r[0]][d] = r[1];
-          if (names.indexOf(r[0]) < 0) names.push(r[0]);
         });
       });
-      names.sort(function(a, b){
-        var ha = isHedgePerson(a) ? 1 : 0, hb = isHedgePerson(b) ? 1 : 0;
-        if (ha !== hb) return ha - hb;
-        return nameCmp(a, b);
-      });
-      /* v2.53b — လူ filter (Pho Dec 7 23:18): dropdown options = အဲ့ အပတ်
-         အချုပ်မှာ ပါတဲ့ လူတွေ (names — view အလိုက် စစ်ပြီး, bettors first
-         then dealers, slip အတန်း အစီအစဉ် အတိုင်း), All အရင်. အပတ် ပြောင်းလို့
-         ရွေးထားတဲ့ လူ အပတ်ထဲ မရှိတော့ရင် All ပြန်ဖြစ် (weeklyDate re-render
-         keeps the selection only if the person still has rows that week).
-         တစ်ယောက် ရွေးထားရင် အဲ့ လူ ဖြတ် နှစ်ရွက် လုံး / တပတ် တစ်ရွက် လုံး
-         ပါတယ် (အဲ့ ဖြတ်မှာ တန်ဖိုး မရှိလည်း အတန်း ပြတယ် — — ချည်း). */
-      if (personSlipPerson !== 'All' && names.indexOf(personSlipPerson) < 0) personSlipPerson = 'All';
-      var single = personSlipPerson === 'All' ? null : personSlipPerson;
-      var psSel = document.getElementById('personSlipPerson');
-      if (psSel){
-        psSel.innerHTML = '<option value="All">All</option>' + names.map(function(n){
-          return '<option value="' + esc(n).split('"').join('&quot;') + '"' + (n === personSlipPerson ? ' selected' : '') + '>' + esc(n) + '</option>';
-        }).join('');
-        psSel.value = personSlipPerson;
-      }
+      var name = weeklyPerson;
       var midDays = weekDays.slice(0, 4), endDays = weekDays.slice(4);
-      var hasData = function(name, dates){ return dates.some(function(d){ return ((dayVals[name] && dayVals[name][d]) || 0) !== 0; }); };
-      var midPeople = single ? [single] : names.filter(function(n){ return hasData(n, midDays); });
-      var endPeople = single ? [single] : names.filter(function(n){ return hasData(n, endDays); });
-      var weekPeople = single ? [single] : names.filter(function(n){ return hasData(n, weekDays); });
-      document.getElementById('psCutBtn').classList.toggle('on', personSlipView === 'cut');
-      document.getElementById('psWeekBtn').classList.toggle('on', personSlipView === 'week');
       var html = '';
-      if (personSlipView === 'week'){
-        html = psSlipTable(weekDays, dayVals, weekPeople, 'တပတ် · ' + psDow(weekDays[0]) + ' ' + psShortD(weekDays[0]) + ' ~ ' + psDow(weekDays[6]) + ' ' + psShortD(weekDays[6]), single);
+      if (personView === 'week'){
+        html = ppSlipTable(weekDays, dayVals, name, 'တပတ် · ' + ppDow(weekDays[0]) + ' ' + ppShortD(weekDays[0]) + ' ~ ' + ppDow(weekDays[6]) + ' ' + ppShortD(weekDays[6]));
       } else {
-        html = psSlipTable(midDays, dayVals, midPeople, 'တနင်္လာ – ကြာသပတေး · ' + psShortD(midDays[0]) + ' ~ ' + psShortD(midDays[3]), single);
-        html += psSlipTable(endDays, dayVals, endPeople, 'သောကြာ – တနင်္ဂနွေ · ' + psShortD(endDays[0]) + ' ~ ' + psShortD(endDays[2]), single);
+        html = ppSlipTable(midDays, dayVals, name, 'တနင်္လာ – ကြာသပတေး · ' + ppShortD(midDays[0]) + ' ~ ' + ppShortD(midDays[3]));
+        html += ppSlipTable(endDays, dayVals, name, 'သောကြာ – တနင်္ဂနွေ · ' + ppShortD(endDays[0]) + ' ~ ' + ppShortD(endDays[2]));
       }
-      document.getElementById('personSlipTables').innerHTML = html;
+      el.innerHTML = html;
     }
-    function setPersonSlipOpen(on){
-      personSlipOpen = !!on;
-      var slip = document.getElementById('personSlip');
-      if (slip) slip.hidden = !personSlipOpen;
-      var b = document.getElementById('personSlipBtn');
-      if (b){ b.classList.toggle('on', personSlipOpen); b.setAttribute('aria-expanded', personSlipOpen ? 'true' : 'false'); }
-      renderPersonSlip();
+    function setPersonView(v){
+      personView = (v === 'week') ? 'week' : 'cut';
+      renderPersonPage();
     }
-    function setPersonSlipView(v){
-      personSlipView = (v === 'week') ? 'week' : 'cut';
-      renderPersonSlip();
+    function rebuildWeeklyPersonOptions(monday){
+      var names = weeklyPersonNames(monday);
+      /* အပတ် ပြောင်းလို့ ရွေးထားတဲ့ လူ အပတ်ထဲ မရှိတော့ရင် All ပြန်ဖြစ်
+         (weeklyDate re-render keeps the selection only if the person
+         still has rows that week — v2.53b picker rule, carried over). */
+      if (weeklyPerson !== 'All' && names.indexOf(weeklyPerson) < 0) weeklyPerson = 'All';
+      var wrap = document.getElementById('weeklyPersonOpts');
+      if (wrap){
+        wrap.innerHTML = names.map(function(n){
+          return '<button class="sum-view-opt person-opt" type="button" data-person="' + esc(n).split('"').join('&quot;') + '">' + esc(n) + '</button>';
+        }).join('');
+        /* Person options get their click handlers here (the v2.18 IIFE
+           only binds the static group options present at load). Bound
+           via the document-level query (not wrap.querySelectorAll) so
+           stub DOMs without element-level querySelectorAll still work. */
+        var allOpts = document.querySelectorAll('.sum-view-opt');
+        for (var i = 0; i < allOpts.length; i++) if (allOpts[i].dataset.person) allOpts[i].addEventListener('click', function(e){
+          if (e && e.stopPropagation) e.stopPropagation();
+          setWeeklyPerson(this.dataset.person);
+          closeSumViewMenus();
+        });
+      }
+      syncSumViewBtns();
     }
-    function setPersonSlipPerson(name){
-      personSlipPerson = (typeof name === 'string' && name) ? name : 'All';
-      renderPersonSlip();
+    function setWeeklyPerson(name){
+      weeklyPerson = (typeof name === 'string' && name) ? name : 'All';
+      syncSumViewBtns(); /* v2.54 — dropdown label ကို ရွေးထားတဲ့ လူ နာမည် ပြရန် (All ဆို group နာမည် အတိုင်း) */
+      if (weeklyPerson === 'All'){ renderWeekly(); return; }
+      renderPersonPage();
+      showPage('person');
     }
 
     /* ================= v2.31 — လူတစ်ယောက်ရဲ့ တစ်နေ့စာ ဘောက်ချာများ + အနိုင်/အရှုံး/အကျန် အချုပ် =================
