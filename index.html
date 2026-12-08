@@ -376,6 +376,20 @@
       .lg-toggle:active{ background:var(--gold-soft); color:var(--gold-ink); }
       .league-card.lg-closed .league-head{ background:#46586e; }
       .league-card.lg-closed .lg-toggle{ border-color:#fff; }
+      /* v2.61b — Auto slide switch (Pho Dec 8 20:42): small switch
+         next to the pull button, NOT a big button. Track 44x24,
+         knob slides left/right; gold when ON. */
+      /* v2.61b — Auto switch row (Pho Dec 8 20:45): slim row at the
+         very top of the fixtures list, snug against the first
+         fixture (2px gap), right-aligned so it reads as sitting
+         beside the topmost fixture. */
+      .fx-auto-row{ display:flex; align-items:center; justify-content:flex-end; margin-bottom:2px; }
+      .auto-sw-wrap{ display:flex; align-items:center; gap:6px; flex:none; }
+      .auto-sw-label{ font-size:13px; font-weight:700; color:var(--ink); }
+      .auto-sw{ width:44px; height:24px; border-radius:12px; border:1.5px solid var(--line); background:#46586e; padding:0; position:relative; cursor:pointer; flex:none; }
+      .auto-sw .auto-sw-knob{ position:absolute; top:2px; left:2px; width:17px; height:17px; border-radius:50%; background:#fff; transition:left .15s ease; }
+      .auto-sw.on{ background:var(--gold); border-color:var(--gold); }
+      .auto-sw.on .auto-sw-knob{ left:22px; }
       /* ပွဲတန်း = ဇယား (ဓာတ်ပုံ ပုံစံ) — အပေါ်ဆုံး header လိုင်း: အချိန် (ဘယ်) · ဂိုးရလဒ် (အလယ်)
          header အောက်: အိမ်ရှင် အကွက် | ဧည့်သည် အကွက် (အမည်+ဘောဒီစျေး အပေါ်, ထိုးငွေ အောက်)
          O/U ကော်လံ ညာဘက် အရင်အတိုင်း — အပေါ် အကွက် header+အသင်း လိုင်း နှစ်ခုစာ ဆန့်, အောက် အကွက် ငွေ လိုင်းမှာ
@@ -1095,7 +1109,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.60 · versionCode 71</div>
+        <div class="set-version">v2.61 · versionCode 72</div>
       </section>
     </main>
 
@@ -1740,6 +1754,48 @@
         if (typeof m.bodyPrice === 'string' && bare.test(m.bodyPrice)) m.bodyPrice = '=-' + m.bodyPrice;
       });
     }
+    /* v2.61d — dedupe the STORED fixtures on load (Pho Dec 8 20:44:
+       some matches show twice). Duplicates already in the store —
+       merged before the publisher normalized spellings, or a manual
+       copy under a variant spelling — are cleaned here, once per boot
+       (idempotent: after the first run no dup group remains). NEVER
+       delete a fixture that has voucher legs/bets on it: in a dup
+       group, keep the copy with bets (or the earliest-stored one when
+       none has bets) and drop only bet-free copies. If TWO copies
+       both carry bets, keep BOTH and warn — money is never merged
+       silently. Defined here with the other migrations, but CALLED
+       in the late boot sequence before the first render: matchDedupeKey
+       needs canonTeam/ALIASES, which are built AFTER restore() runs,
+       so calling it here would throw. */
+    function dedupeStoredMatches(){
+      var betIds = {};
+      vouchers.forEach(function(v){ (v.legs || []).forEach(function(l){ if (l.matchId) betIds[l.matchId] = 1; }); });
+      var groups = {}, order = [];
+      matches.forEach(function(mt, idx){
+        var k = matchDedupeKey(mt);
+        if (!groups[k]){ groups[k] = []; order.push(k); }
+        groups[k].push(idx);
+      });
+      var drop = {}, bothBets = [];
+      order.forEach(function(k){
+        var idxs = groups[k];
+        if (idxs.length < 2) return;
+        var withBets = idxs.filter(function(i){ return betIds[matches[i].id]; });
+        if (withBets.length >= 2){
+          bothBets.push(idxs.map(function(i){ return matches[i].id; }));
+          return;
+        }
+        var keep = withBets.length === 1 ? withBets[0] : idxs[0];
+        idxs.forEach(function(i){ if (i !== keep) drop[i] = 1; });
+      });
+      if (bothBets.length) console.warn('[football-ledger] duplicate fixtures with bets on BOTH copies kept (not merged): ' + JSON.stringify(bothBets));
+      var dropped = Object.keys(drop).length;
+      if (dropped){
+        matches = matches.filter(function(mt, idx){ return !drop[idx]; });
+        persist();
+      }
+      return dropped;
+    }
     restore();
     migrateLegPrices(); /* v2.49 — အရင် fixture စျေး လိုက်ပြောင်းခံရတဲ့ ကွက်တွေ ပြန်ယူ (တစ်ခါတည်း) */
     migrateDrawPrices(); /* v2.53b — bare-number draw စျေး ("55" → "=-55", တစ်ခါတည်း) */
@@ -1871,7 +1927,7 @@
       'bolona':'Bologna', 'ဘိုလော့နာ':'Bologna',
       'AFC Bournemouth':'Bournemouth', 'Bournmouth':'Bournemouth',
       'phonemouth':'Bournemouth', 'Brighton Hove Albion':'Brighton',
-      'Brighton and Hove Albion':'Brighton', 'Banlay':'Burnley',
+      'Brighton and Hove Albion':'Brighton', 'Banlay':'Burnley', 'Buriram Utd':'Buriram United',
       'ကတ်ဂလီယာရီ':'Cagliari', 'ကာဂလီယာရီ':'Cagliari',
       'Celtic FC':'Celtic', 'COMO':'Como',
       'coruxo FC':'Coruxo FC', 'Coventry':'Coventry City',
@@ -1893,7 +1949,7 @@
       'Ispe FC':'ISPE FC', 'Inter':'Inter Milan',
       'Ipswich':'Ipswich Town', 'အက်စွတ်':'Ipswich Town',
       'အစ်စွတ်':'Ipswich Town', 'အစ်ပွစ်':'Ipswich Town',
-      'အပ်စွတ်':'Ipswich Town', 'ဂျူဗင်':'Juventus',
+      'အပ်စွတ်':'Ipswich Town', 'ဂျူဗင်':'Juventus', 'Johor DT':'Johor Darul Takzim',
       'Leeds':'Leeds United', 'leed':'Leeds United',
       'leek Town':'Leek Town', 'လီပူး':'Liverpool',
       'လီဗာ':'Liverpool', 'လီဗာပူး':'Liverpool',
@@ -1905,7 +1961,7 @@
       'Newcastle':'Newcastle United', 'new':'Newcastle United',
       'Nottingham':'Nottingham Forest', 'Nottm Forest':'Nottingham Forest',
       'နော့တင်ဟမ်ဖောရက်':'Nottingham Forest', 'အိုဆာ':'Osasuna',
-      'PSG':'PSG', 'Paris Saint Germain (PSG)':'PSG',
+      'PSG':'PSG', 'Paris Saint Germain (PSG)':'PSG', 'Paris Saint Germain':'PSG',
       'SC Paderborn 07':'Paderborn', 'ပီစာ':'Pisa',
       'FC Porto':'Porto', 'Queens Park Rangers (QPR)':'QPR',
       'leipzig':'RB Leipzig', 'lipzig':'RB Leipzig',
@@ -1916,7 +1972,7 @@
       'Sociedad':'Real Sociedad', 'ရီရဲဆိုစီဒက်':'Real Sociedad',
       'AS Roma':'Roma', 'အေအက်ရိုးမား':'Roma',
       'ဆက်ဆူ':'Sassuolo', 'Schalke':'Schalke 04',
-      'Sint-Truidense':'Sint-Truiden', 'Sunderland':'Sunderland',
+      'Sint-Truidense':'Sint-Truiden', 'Slavia Prague':'Slavia Praha', 'Sunderland':'Sunderland',
       'Sunderland A.F.C':'Sunderland', 'ဟော့ဖန်ဟိန်း':'TSG Hoffenheim',
       'Tottenham':'Tottenham Hotspur', 'တော့တင်ဟမ်':'Tottenham Hotspur',
       'တော့တင်ဟမ်ဟော့စပါး':'Tottenham Hotspur', 'Union':'Union Berlin',
@@ -2398,6 +2454,39 @@
     var remoteFixturesRaw = '';
     var remoteFixturesAt = 0;
     var remoteFixtureSeq = 0;
+    /* v2.61b — Auto ပွဲစဉ် ON/OFF (Pho Dec 8 20:42: "ပွဲစဥ်စမည်
+       ဘေးမှာခလုတ်တခုထားပေး / သုံးချင်လို့ဖွင်မှပေါ်မယ် / မဖွင့်ရင်
+       ကိုယ်ဘာသာအမြဲထည့်ရမယ် / ဟိုဘက်ဒီဘက်ဆွဲတဲ့ခလုတ်သေးသေးပဲရတယ်"):
+       a SMALL slide switch next to the ↻ ပွဲစဉ် ဆွဲမည် button,
+       labelled Auto, persisted in localStorage, default OFF. Auto
+       fixtures appear ONLY when he turns it ON because he wants to
+       use them; when OFF the app does NO auto fetch/merge — neither
+       the boot fetch nor the pull button fetches the JSON — and Pho
+       adds fixtures himself via "+ ပွဲစဉ် အသစ် ထည့်ရန်". Fixtures
+       already stored (manual or previously merged) are NEVER removed
+       by toggling OFF — the switch gates only new auto fetching /
+       merging. Turning ON fetches at once (manual-style, so he gets
+       the toast). */
+    var AUTO_FIXTURES_KEY = 'offfl_auto_fixtures';
+    function loadAutoFixtures(){
+      try { return localStorage.getItem(AUTO_FIXTURES_KEY) === '1'; } catch (e) { return false; }
+    }
+    function saveAutoFixtures(){
+      try { localStorage.setItem(AUTO_FIXTURES_KEY, autoFixtures ? '1' : '0'); } catch (e) {}
+    }
+    var autoFixtures = loadAutoFixtures();
+    function syncAutoFixturesSwitch(){
+      var b = document.getElementById('autoFixturesToggle');
+      if (!b) return;
+      b.classList.toggle('on', !!autoFixtures);
+      b.setAttribute('aria-checked', autoFixtures ? 'true' : 'false');
+    }
+    function setAutoFixtures(on){
+      autoFixtures = !!on;
+      saveAutoFixtures();
+      syncAutoFixturesSwitch();
+      if (autoFixtures) fetchRemoteFixtures(true);
+    }
     /* Validate the fetched payload: { v:1, footballDay, generatedAt,
        fixtures: [...] }; each fixture has the app's own field names. */
     function validateRemoteFixtures(obj){
@@ -2421,13 +2510,28 @@
       }
       return true;
     }
-    /* Same match? Same date + same team pair (either orientation),
-       names resolved through canonTeam so aliases/short forms match. */
+    /* v2.61d — dedupe key (Pho Dec 8 20:44: some matches show twice).
+       Same match = same date + same team pair (either orientation) +
+       same league (case/space-insensitive). Team names go through
+       canonTeam AND lowercase, so alias variants (Buriram Utd vs
+       Buriram United, Johor DT vs Johor Darul Takzim) AND case
+       variants (Enppi vs ENPPI) collapse to one key. League is
+       normalized too (ITALY vs Italy / trailing spaces) so the same
+       match under a league spelling variant dedupes instead of
+       showing twice. NOTE: a same-teams+date match under a GENUINELY
+       different league name is now kept as two rows (previously
+       merged into one) - the key treats the league as part of the
+       match identity. */
+    function normLeagueKey(en){ return String(en || '').replace(/\s+/g, ' ').trim().toUpperCase(); }
+    function matchDedupeKey(mt){
+      var h = String(canonTeam(mt.home) || '').toLowerCase();
+      var a = String(canonTeam(mt.away) || '').toLowerCase();
+      var pair = [h, a].sort();
+      return String(mt.date || '') + '|' + normLeagueKey(mt.leagueEn) + '|' + pair[0] + '|' + pair[1];
+    }
+    /* Same match? Same dedupe key (see matchDedupeKey). */
     function sameRemoteMatch(a, b){
-      if (a.date !== b.date) return false;
-      var ah = canonTeam(a.home), aa = canonTeam(a.away);
-      var bh = canonTeam(b.home), ba = canonTeam(b.away);
-      return (ah === bh && aa === ba) || (ah === ba && aa === bh);
+      return matchDedupeKey(a) === matchDedupeKey(b);
     }
     /* Merge one fetched list into matches. Returns the number added.
        Existing fixtures (manual or auto-added earlier) are never
@@ -2440,7 +2544,7 @@
         var home = canonTeam(f.home), away = canonTeam(f.away);
         var dup = false;
         for (var i = 0; i < matches.length; i++){
-          if (sameRemoteMatch({ date: f.date, home: home, away: away }, matches[i])){ dup = true; break; }
+          if (sameRemoteMatch({ date: f.date, home: home, away: away, leagueEn: f.leagueEn }, matches[i])){ dup = true; break; }
         }
         if (dup) return;
         var homeMm = (TEAM_MM[home] || f.homeMm || '');
@@ -2492,6 +2596,11 @@
        'no connection'. Returns a promise (the number added, or false
        when nothing changed). */
     function fetchRemoteFixtures(manual){
+      /* v2.61b — Auto OFF gates ALL auto fetching (Pho Dec 8 20:42):
+         default OFF; fixtures appear only when he turns Auto ON. The
+         pull button and the boot fetch both come through here, so one
+         gate covers both. Stored fixtures are never touched by this. */
+      if (!autoFixtures){ if (manual) toast('Auto ပိတ်ထားတယ်'); return Promise.resolve(false); }
       if (typeof fetch !== 'function'){ if (manual) toast('no connection'); return Promise.resolve(false); }
       var ctrl = null, timer = null;
       if (typeof AbortController !== 'undefined'){
@@ -3716,13 +3825,20 @@
         }
         return;
       }
-      var html = '', lastLeague = null;
+      /* v2.61 — group by league KEY, not consecutive runs (the same
+         split bug as the fixtures page, Pho Dec 8 20:39). One header
+         per league, first-seen league order kept, rows keep their
+         original order inside the league. */
+      var html = '';
+      var order = [], byLeague = {};
       dayMs.forEach(function(mt){
-        if (mt.leagueEn !== lastLeague){
-          if (lastLeague !== null) html += '</div>';
-          html += '<div class="league-card"><div class="league-head"><span>' + esc(mt.leagueMm) + '</span><span class="lg-en">' + esc(mt.leagueEn) + '</span></div>';
-          lastLeague = mt.leagueEn;
-        }
+        if (!byLeague[mt.leagueEn]){ byLeague[mt.leagueEn] = []; order.push(mt.leagueEn); }
+        byLeague[mt.leagueEn].push(mt);
+      });
+      order.forEach(function(en){
+        var first = byLeague[en][0];
+        html += '<div class="league-card"><div class="league-head"><span>' + esc(first.leagueMm) + '</span><span class="lg-en">' + esc(en) + '</span></div>';
+        byLeague[en].forEach(function(mt){
         var src = pMap ? (pMap[mt.id] || {}) : (nets[mt.id] || {});
         var amtH = src.home || 0, amtA = src.away || 0;
         var ouOver = src.over || 0, ouUnder = src.under || 0;
@@ -3779,7 +3895,8 @@
           netStrip +
         '</div>';
       });
-      if (lastLeague !== null) html += '</div>';
+        html += '</div>';
+      });
       ledgerMatches.innerHTML = html;
     }
     ledgerPerson.addEventListener('change', renderLedger);
@@ -5290,31 +5407,51 @@
       renderLedger(); /* v2.60 — the ledger renders the same closed set, so it must refresh too */
     }
     function groupedMatches(renderRow){
-      var html = '', lastLeague = null;
+      var html = '';
       /* v2.59 — count first, so the header shows the league's fixture
          count even when the league is closed (its rows are skipped). */
       var counts = {};
       dayMatches().forEach(function(mt){ counts[mt.leagueEn] = (counts[mt.leagueEn] || 0) + 1; });
+      /* v2.61 — group by league KEY, not by consecutive runs (Pho Dec 8
+         20:39: the same league showed TWO headers on the ပွဲစဉ် page —
+         ITALY 5 ပွဲ twice, GCC CHAMPIONS LEAGUE 3 ပွဲ twice.
+         dayMatches() returns fixtures in insertion order and auto-load
+         appends in feed order, so one league's fixtures can be split
+         across the day and the old consecutive-run grouping emitted a
+         fresh header at every split. One header per league, first-seen
+         league order kept, rows keep their original order inside the
+         league. */
+      var order = [], byLeague = {};
       dayMatches().forEach(function(mt){
-        if (mt.leagueEn !== lastLeague){
-          if (lastLeague !== null) html += '</div>';
-          var closed = isLeagueClosed(mt.leagueEn);
-          html += '<div class="league-card' + (closed ? ' lg-closed' : '') + '"><div class="league-head"><span>' + esc(mt.leagueMm) + '</span><span class="lg-en">' + esc(mt.leagueEn) + '</span><span class="lg-count">' + counts[mt.leagueEn] + ' ပွဲ</span><button class="lg-toggle" type="button" data-lgtoggle="' + esc(mt.leagueEn) + '" aria-label="လိဂ် ပိတ်/ဖွင့်">' + (closed ? 'ဖွင့်' : 'ပိတ်') + '</button></div>';
-          lastLeague = mt.leagueEn;
-        }
+        if (!byLeague[mt.leagueEn]){ byLeague[mt.leagueEn] = []; order.push(mt.leagueEn); }
+        byLeague[mt.leagueEn].push(mt);
+      });
+      order.forEach(function(en){
+        var first = byLeague[en][0];
+        var closed = isLeagueClosed(en);
+        html += '<div class="league-card' + (closed ? ' lg-closed' : '') + '"><div class="league-head"><span>' + esc(first.leagueMm) + '</span><span class="lg-en">' + esc(en) + '</span><span class="lg-count">' + counts[en] + ' ပွဲ</span><button class="lg-toggle" type="button" data-lgtoggle="' + esc(en) + '" aria-label="လိဂ် ပိတ်/ဖွင့်">' + (closed ? 'ဖွင့်' : 'ပိတ်') + '</button></div>';
         /* v2.59 — a closed league's rows are NOT rendered (display-only:
            the fixture stays in matches, so the Board / vouchers /
            settlement still see it). The header above stays visible, so
            Pho can always reopen the league. */
-        if (!isLeagueClosed(mt.leagueEn)) html += renderRow(mt);
+        if (!closed) byLeague[en].forEach(function(mt){ html += renderRow(mt); });
+        html += '</div>';
       });
-      if (lastLeague !== null) html += '</div>';
       return html;
     }
     function renderFixtures(){
       var el = document.getElementById('fixtureList');
-      if (!dayMatches().length){ el.innerHTML = '<div class="empty-note">ဒီနေ့ (' + fmtDate(currentDate) + ') အတွက် ပွဲစဉ် မရှိသေးပါ · အပေါ်က ခလုတ်နဲ့ ထည့်ပါ</div>'; return; }
-      el.innerHTML = groupedMatches(function(mt){
+      /* v2.61b — Auto switch sits snug beside the TOPMOST fixture (Pho
+         Dec 8 20:45: "ခလုတ်ကိုအပေါ်ဆုံးပွဲစဥ်ဘေးဘက်ကပ်ထားပေးပါ") — a
+         slim row at the very top of the list, right against the first
+         fixture, not up in the header area. It is re-created on every
+         render, so its click is handled by delegation on the static
+         #fixtureList (like the league toggle) and its state is rendered
+         inline here (syncAutoFixturesSwitch keeps it in sync after a
+         toggle). */
+      var autoRow = '<div class="fx-auto-row"><span class="auto-sw-wrap"><span class="auto-sw-label">Auto</span><button type="button" class="auto-sw' + (autoFixtures ? ' on' : '') + '" id="autoFixturesToggle" role="switch" aria-checked="' + (autoFixtures ? 'true' : 'false') + '" aria-label="Auto ပွဲစဉ် ဆွဲမည်"><span class="auto-sw-knob"></span></button></span></div>';
+      if (!dayMatches().length){ el.innerHTML = autoRow + '<div class="empty-note">ဒီနေ့ (' + fmtDate(currentDate) + ') အတွက် ပွဲစဉ် မရှိသေးပါ · အပေါ်က ခလုတ်နဲ့ ထည့်ပါ</div>'; return; }
+      el.innerHTML = autoRow + groupedMatches(function(mt){
         var chip = '<button class="price-chip" data-step="body" data-mid="' + mt.id + '">' + esc(mt.bodyPrice) + '</button>' +
                    (mt.changed ? '<span class="chg-badge">ကြေးပြောင်း</span>' : '');
         return '<div class="fx-block">' +
@@ -5531,6 +5668,10 @@
     function closeFixtureSheet(){ fixtureOverlay.classList.remove('open'); fixtureCtx = null; disarmFixtureDelete(); }
     document.getElementById('addFixtureOpen').addEventListener('click', function(){ openFixtureSheet(null); });
     document.getElementById('fixtureList').addEventListener('click', function(e){
+      /* v2.61b — Auto switch (delegation: the switch is re-created by
+         renderFixtures on every render, so it cannot be wired directly
+         at boot — same pattern as the v2.59 league toggle below). */
+      var asw = e.target.closest('#autoFixturesToggle'); if (asw){ setAutoFixtures(!autoFixtures); return; }
       /* v2.59 — league toggle (delegation on the static #fixtureList:
          the buttons are generated inside it, so they cannot be wired
          directly at boot; old HTML + new JS must not throw). */
@@ -5980,6 +6121,11 @@
     document.getElementById('remoteTeamsRefresh').addEventListener('click', function(){ fetchRemoteTeams(true); }); /* v2.47 — manual team-list refresh */
     var rfrBtn = document.getElementById('remoteFixturesRefresh');
     if (rfrBtn) rfrBtn.addEventListener('click', function(){ fetchRemoteFixtures(true); }); /* v2.57 — manual fixture refresh (null-guarded: a phone holding old HTML with new JS must not throw at boot) */
+    /* v2.61b — Auto switch: NO direct wiring here — the switch lives
+       inside #fixtureList and is re-created by renderFixtures on every
+       render, so its click is handled by delegation in the #fixtureList
+       handler (above) and its state is rendered inline by
+       renderFixtures. Direct wiring would be lost on the first render. */
     document.getElementById('teamNamesList').addEventListener('click', function(e){
       var ed = e.target.closest('[data-tn-edit]');
       if (ed){ openTeamNameSheetEdit(ed.getAttribute('data-tn-edit')); return; }
@@ -6118,6 +6264,7 @@
     renderDaily();
     renderWeekly();
     fillTeamPicks();
+    dedupeStoredMatches(); /* v2.61d — stored duplicate fixtures cleaned BEFORE the first render (called here, not with the other migrations, because matchDedupeKey needs canonTeam/ALIASES, built above) */
     renderOverflow();
     renderFixtures();
     renderResults();
