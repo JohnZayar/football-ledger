@@ -376,14 +376,16 @@
       .lg-toggle:active{ background:var(--gold-soft); color:var(--gold-ink); }
       .league-card.lg-closed .league-head{ background:#46586e; }
       .league-card.lg-closed .lg-toggle{ border-color:#fff; }
-      /* v2.61b — Auto slide switch (Pho Dec 8 20:42): small switch
-         next to the pull button, NOT a big button. Track 44x24,
-         knob slides left/right; gold when ON. */
-      /* v2.61b — Auto switch row (Pho Dec 8 20:45): slim row at the
-         very top of the fixtures list, snug against the first
-         fixture (2px gap), right-aligned so it reads as sitting
-         beside the topmost fixture. */
-      .fx-auto-row{ display:flex; align-items:center; justify-content:flex-end; margin-bottom:2px; }
+      /* v2.62 — Auto slide switch (Pho Dec 8 20:42): small switch,
+         NOT a big button. Track 44x24, knob slides left/right; gold
+         when ON. PLACEMENT (Pho Dec 8 21:23: "wai htae kha lute ko
+         mya pya hta de nay yar hma hta khine ta"): top-right corner
+         of the fixtures page, same row as the pwe zin title — the
+         .fx-page-head flex row below. This SUPERSEDES the v2.61b
+         placement (slim row at the top of #fixtureList, beside the
+         topmost fixture) — .fx-auto-row is gone. */
+      .fx-page-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:7px; }
+      .fx-page-head .page-title{ margin:0; }
       .auto-sw-wrap{ display:flex; align-items:center; gap:6px; flex:none; }
       .auto-sw-label{ font-size:13px; font-weight:700; color:var(--ink); }
       .auto-sw{ width:44px; height:24px; border-radius:12px; border:1.5px solid var(--line); background:#46586e; padding:0; position:relative; cursor:pointer; flex:none; }
@@ -1056,7 +1058,7 @@
 
       <!-- ======= ပွဲစဉ် (ရလဒ် + ပေါက်စျေး အပါ) ======= -->
       <section class="page" id="page-fixtures">
-        <h2 class="page-title">ပွဲစဉ်</h2>
+        <div class="fx-page-head"><h2 class="page-title">ပွဲစဉ်</h2><span class="auto-sw-wrap"><span class="auto-sw-label">Auto</span><button type="button" class="auto-sw" id="autoFixturesToggle" role="switch" aria-checked="false" aria-label="Auto ပွဲစဉ် ဆွဲမည်"><span class="auto-sw-knob"></span></button></span></div>
         <button class="fx-add-btn" id="addFixtureOpen">＋ ပွဲစဉ် အသစ် ထည့်ရန်</button>
         <button class="set-btn" id="remoteFixturesRefresh" style="margin-bottom:8px">↻ ပွဲစဉ် ဆွဲမည်</button>
         <div id="fixtureList"></div>
@@ -1109,7 +1111,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.61 · versionCode 72</div>
+        <div class="set-version">v2.62 · versionCode 73</div>
       </section>
     </main>
 
@@ -1796,6 +1798,50 @@
       }
       return dropped;
     }
+    /* v2.62 — classify a fixture as auto-loaded (Pho Dec 8 21:23:
+       "a khu kha lute pate hta chain a hma pya hta ta a koun pyout
+       nay ta lo chin ta"): when Auto is OFF, auto-loaded fixtures
+       must DISAPPEAR from the fixtures page list; only manually-added
+       fixtures show. The merge stamps auto: 1 on every fixture it
+       adds (v2.62) and the manual sheet stamps auto: 0, so
+       isAutoFixture is just the flag. Rows stored BEFORE v2.62 carry
+       no flag — there is NO other signal in the store (both paths used
+       the same 'm...' id shape and the same fields) — so
+       stampAutoFixtures classifies them once per boot against the
+       CACHED remote JSON (offfl_remote_fixtures, the last successfully
+       fetched file): a stored row whose matchDedupeKey matches a row
+       in that file gets auto: 1. Rows that do not match stay unflagged
+       and are treated as MANUAL (visible when OFF) — that covers auto
+       fixtures merged from an EARLIER file (the cache only holds the
+       latest one), auto rows whose teams were edited after the merge,
+       and any row merged while the cache was empty. The flag is stamped
+       in the store (persist) so the classification survives reloads.
+       NEVER deletes anything: hiding is display-only, in
+       dayMatchesForFixtures, and the ledger / Board / settlement still
+       see every fixture. Defined here with the other migrations, but
+       CALLED in the late boot sequence before the first render:
+       matchDedupeKey needs canonTeam/ALIASES, which are built AFTER
+       restore() runs, so calling it here would throw. */
+    function isAutoFixture(mt){ return !!mt && mt.auto === 1; }
+    function stampAutoFixtures(){
+      var raw = '';
+      try { raw = localStorage.getItem(REMOTE_FIXTURES_KEY) || ''; } catch (e) { raw = ''; }
+      if (!raw) return 0;
+      var obj = null;
+      try { obj = JSON.parse(raw); } catch (e) { return 0; }
+      if (!validateRemoteFixtures(obj)) return 0;
+      var keys = {};
+      obj.fixtures.forEach(function(f){
+        keys[matchDedupeKey({ date: f.date, home: canonTeam(f.home), away: canonTeam(f.away), leagueEn: f.leagueEn })] = 1;
+      });
+      var stamped = 0;
+      matches.forEach(function(mt){
+        if (mt.auto === 1 || mt.auto === 0) return; /* classified already (v2.62+ row) */
+        if (keys[matchDedupeKey(mt)]){ mt.auto = 1; stamped++; }
+      });
+      if (stamped) persist();
+      return stamped;
+    }
     restore();
     migrateLegPrices(); /* v2.49 — အရင် fixture စျေး လိုက်ပြောင်းခံရတဲ့ ကွက်တွေ ပြန်ယူ (တစ်ခါတည်း) */
     migrateDrawPrices(); /* v2.53b — bare-number draw စျေး ("55" → "=-55", တစ်ခါတည်း) */
@@ -2454,19 +2500,22 @@
     var remoteFixturesRaw = '';
     var remoteFixturesAt = 0;
     var remoteFixtureSeq = 0;
-    /* v2.61b — Auto ပွဲစဉ် ON/OFF (Pho Dec 8 20:42: "ပွဲစဥ်စမည်
-       ဘေးမှာခလုတ်တခုထားပေး / သုံးချင်လို့ဖွင်မှပေါ်မယ် / မဖွင့်ရင်
-       ကိုယ်ဘာသာအမြဲထည့်ရမယ် / ဟိုဘက်ဒီဘက်ဆွဲတဲ့ခလုတ်သေးသေးပဲရတယ်"):
-       a SMALL slide switch next to the ↻ ပွဲစဉ် ဆွဲမည် button,
-       labelled Auto, persisted in localStorage, default OFF. Auto
-       fixtures appear ONLY when he turns it ON because he wants to
-       use them; when OFF the app does NO auto fetch/merge — neither
-       the boot fetch nor the pull button fetches the JSON — and Pho
-       adds fixtures himself via "+ ပွဲစဉ် အသစ် ထည့်ရန်". Fixtures
-       already stored (manual or previously merged) are NEVER removed
-       by toggling OFF — the switch gates only new auto fetching /
-       merging. Turning ON fetches at once (manual-style, so he gets
-       the toast). */
+    /* v2.62 — Auto ပွဲစဉ် ON/OFF (Pho Dec 8 20:42 + 21:23).
+       A SMALL slide switch in the fixtures page header (top-right,
+       same row as the pwe zin title), labelled Auto, persisted in
+       localStorage, default OFF. Auto fixtures appear ONLY when he
+       turns it ON because he wants to use them; when OFF the app does
+       NO auto fetch/merge — neither the boot fetch nor the pull button
+       fetches the JSON — and Pho adds fixtures himself via "+ ပွဲစဉ်
+       အသစ် ထည့်ရန်". v2.62 ADDS: when OFF, auto-loaded fixtures also
+       DISAPPEAR from the fixtures page list (Pho Dec 8 21:23: "a khu
+       kha lute pate hta chain a hma pya hta ta a koun pyout nay ta lo
+       chin ta") — display-only hiding in dayMatchesForFixtures(); the
+       store is NEVER touched by toggling, the ledger / Board /
+       settlement still see every fixture, and a fixture with voucher
+       legs is never hidden from the ledger (v2.60 rule). Turning ON
+       fetches at once (manual-style, so he gets the toast) and the
+       hidden auto rows reappear. */
     var AUTO_FIXTURES_KEY = 'offfl_auto_fixtures';
     function loadAutoFixtures(){
       try { return localStorage.getItem(AUTO_FIXTURES_KEY) === '1'; } catch (e) { return false; }
@@ -2485,6 +2534,7 @@
       autoFixtures = !!on;
       saveAutoFixtures();
       syncAutoFixturesSwitch();
+      renderFixtures(); /* v2.62 — the list itself changes with the toggle: OFF hides the auto rows at once, ON shows them again (the fetch re-renders too, after the merge). */
       if (autoFixtures) fetchRemoteFixtures(true);
     }
     /* Validate the fetched payload: { v:1, footballDay, generatedAt,
@@ -2552,7 +2602,7 @@
         var mt = { id: 'm' + Date.now().toString(36) + (remoteFixtureSeq++).toString(36), date: f.date, time: f.time,
           leagueMm: f.leagueMm, leagueEn: f.leagueEn, home: home, away: away,
           homeMm: homeMm, awayMm: awayMm, bodyPrice: '', bodySide: 'home', ou: '',
-          scoreH: 0, scoreA: 0, ft: false, changed: false, amtH: 0, amtA: 0 };
+          scoreH: 0, scoreA: 0, ft: false, changed: false, amtH: 0, amtA: 0, auto: 1 }; /* v2.62 — auto-loaded: Auto OFF hides this row from the fixtures list */
         matches.push(mt);
         teachTeamName(home, homeMm);
         teachTeamName(away, awayMm);
@@ -5406,12 +5456,22 @@
       renderFixtures();
       renderLedger(); /* v2.60 — the ledger renders the same closed set, so it must refresh too */
     }
-    function groupedMatches(renderRow){
+    /* v2.62 — the fixtures page list, Auto-aware (Pho Dec 8 21:23):
+       when Auto is OFF, auto-loaded fixtures are hidden from THIS list
+       only. dayMatches() itself is untouched — the ledger, Board and
+       settlement still see every fixture. Unflagged rows (stored before
+       v2.62 and not matched by stampAutoFixtures) count as manual. */
+    function dayMatchesForFixtures(){
+      var list = dayMatches();
+      if (autoFixtures) return list;
+      return list.filter(function(mt){ return !isAutoFixture(mt); });
+    }
+    function groupedMatches(list, renderRow){
       var html = '';
       /* v2.59 — count first, so the header shows the league's fixture
          count even when the league is closed (its rows are skipped). */
       var counts = {};
-      dayMatches().forEach(function(mt){ counts[mt.leagueEn] = (counts[mt.leagueEn] || 0) + 1; });
+      list.forEach(function(mt){ counts[mt.leagueEn] = (counts[mt.leagueEn] || 0) + 1; });
       /* v2.61 — group by league KEY, not by consecutive runs (Pho Dec 8
          20:39: the same league showed TWO headers on the ပွဲစဉ် page —
          ITALY 5 ပွဲ twice, GCC CHAMPIONS LEAGUE 3 ပွဲ twice.
@@ -5422,7 +5482,7 @@
          league order kept, rows keep their original order inside the
          league. */
       var order = [], byLeague = {};
-      dayMatches().forEach(function(mt){
+      list.forEach(function(mt){
         if (!byLeague[mt.leagueEn]){ byLeague[mt.leagueEn] = []; order.push(mt.leagueEn); }
         byLeague[mt.leagueEn].push(mt);
       });
@@ -5441,17 +5501,23 @@
     }
     function renderFixtures(){
       var el = document.getElementById('fixtureList');
-      /* v2.61b — Auto switch sits snug beside the TOPMOST fixture (Pho
-         Dec 8 20:45: "ခလုတ်ကိုအပေါ်ဆုံးပွဲစဥ်ဘေးဘက်ကပ်ထားပေးပါ") — a
-         slim row at the very top of the list, right against the first
-         fixture, not up in the header area. It is re-created on every
-         render, so its click is handled by delegation on the static
-         #fixtureList (like the league toggle) and its state is rendered
-         inline here (syncAutoFixturesSwitch keeps it in sync after a
-         toggle). */
-      var autoRow = '<div class="fx-auto-row"><span class="auto-sw-wrap"><span class="auto-sw-label">Auto</span><button type="button" class="auto-sw' + (autoFixtures ? ' on' : '') + '" id="autoFixturesToggle" role="switch" aria-checked="' + (autoFixtures ? 'true' : 'false') + '" aria-label="Auto ပွဲစဉ် ဆွဲမည်"><span class="auto-sw-knob"></span></button></span></div>';
-      if (!dayMatches().length){ el.innerHTML = autoRow + '<div class="empty-note">ဒီနေ့ (' + fmtDate(currentDate) + ') အတွက် ပွဲစဉ် မရှိသေးပါ · အပေါ်က ခလုတ်နဲ့ ထည့်ပါ</div>'; return; }
-      el.innerHTML = autoRow + groupedMatches(function(mt){
+      /* v2.62 — the Auto switch is NO LONGER rendered here: it lives
+         in the static .fx-page-head (top-right, same row as the
+         pwe zin title — Pho Dec 8 21:23). This list shows only the
+         Auto-VISIBLE fixtures for the day: with Auto OFF the auto
+         rows are hidden (display-only — dayMatchesForFixtures), with
+         Auto ON everything shows. When the visible list is empty but
+         auto rows are hidden, say so — otherwise the empty page looks
+         like the data vanished. */
+      var list = dayMatchesForFixtures();
+      if (!list.length){
+        var hidden = autoFixtures ? 0 : dayMatches().filter(isAutoFixture).length;
+        el.innerHTML = hidden > 0
+          ? '<div class="empty-note">Auto ပိတ်ထားတယ် · Auto ပွဲစဉ် ' + hidden + ' ပွဲ ဖျောက်ထားတယ်</div>'
+          : '<div class="empty-note">ဒီနေ့ (' + fmtDate(currentDate) + ') အတွက် ပွဲစဉ် မရှိသေးပါ · အပေါ်က ခလုတ်နဲ့ ထည့်ပါ</div>';
+        return;
+      }
+      el.innerHTML = groupedMatches(list, function(mt){
         var chip = '<button class="price-chip" data-step="body" data-mid="' + mt.id + '">' + esc(mt.bodyPrice) + '</button>' +
                    (mt.changed ? '<span class="chg-badge">ကြေးပြောင်း</span>' : '');
         return '<div class="fx-block">' +
@@ -5668,9 +5734,11 @@
     function closeFixtureSheet(){ fixtureOverlay.classList.remove('open'); fixtureCtx = null; disarmFixtureDelete(); }
     document.getElementById('addFixtureOpen').addEventListener('click', function(){ openFixtureSheet(null); });
     document.getElementById('fixtureList').addEventListener('click', function(e){
-      /* v2.61b — Auto switch (delegation: the switch is re-created by
-         renderFixtures on every render, so it cannot be wired directly
-         at boot — same pattern as the v2.59 league toggle below). */
+      /* v2.62 — Auto switch fallback (delegation): the switch now
+         lives in the static page header and is wired directly at boot
+         (below). This branch stays so a phone holding OLD HTML (switch
+         inside #fixtureList, v2.61) + new JS still toggles — it never
+         fires with new HTML, since the switch is not inside the list. */
       var asw = e.target.closest('#autoFixturesToggle'); if (asw){ setAutoFixtures(!autoFixtures); return; }
       /* v2.59 — league toggle (delegation on the static #fixtureList:
          the buttons are generated inside it, so they cannot be wired
@@ -5736,7 +5804,7 @@
       var mt;
       if (isNew){
         mt = { id: 'm' + Date.now().toString(36), date: currentDate, scoreH: 0, scoreA: 0, ft: false,
-               changed: false, amtH: 0, amtA: 0 };
+               changed: false, amtH: 0, amtA: 0, auto: 0 }; /* v2.62 — manually added: always shows, even with Auto OFF (edit path below preserves the flag) */
         matches.push(mt);
       } else {
         mt = matchById(fixtureCtx.id);
@@ -6121,11 +6189,13 @@
     document.getElementById('remoteTeamsRefresh').addEventListener('click', function(){ fetchRemoteTeams(true); }); /* v2.47 — manual team-list refresh */
     var rfrBtn = document.getElementById('remoteFixturesRefresh');
     if (rfrBtn) rfrBtn.addEventListener('click', function(){ fetchRemoteFixtures(true); }); /* v2.57 — manual fixture refresh (null-guarded: a phone holding old HTML with new JS must not throw at boot) */
-    /* v2.61b — Auto switch: NO direct wiring here — the switch lives
-       inside #fixtureList and is re-created by renderFixtures on every
-       render, so its click is handled by delegation in the #fixtureList
-       handler (above) and its state is rendered inline by
-       renderFixtures. Direct wiring would be lost on the first render. */
+    /* v2.62 — Auto switch: direct wiring (null-guarded: a phone
+       holding old HTML has no header switch — the #fixtureList
+       delegation above covers that case — and a missing element must
+       never stop boot). The switch is static now (in .fx-page-head),
+       so direct wiring survives every render. */
+    var atg = document.getElementById('autoFixturesToggle');
+    if (atg) atg.addEventListener('click', function(){ setAutoFixtures(!autoFixtures); });
     document.getElementById('teamNamesList').addEventListener('click', function(e){
       var ed = e.target.closest('[data-tn-edit]');
       if (ed){ openTeamNameSheetEdit(ed.getAttribute('data-tn-edit')); return; }
@@ -6265,6 +6335,8 @@
     renderWeekly();
     fillTeamPicks();
     dedupeStoredMatches(); /* v2.61d — stored duplicate fixtures cleaned BEFORE the first render (called here, not with the other migrations, because matchDedupeKey needs canonTeam/ALIASES, built above) */
+    stampAutoFixtures(); /* v2.62 — pre-v2.62 stored rows classified against the cached remote JSON BEFORE the first render (same late-boot reason: matchDedupeKey needs canonTeam/ALIASES) */
+    syncAutoFixturesSwitch(); /* v2.62 — the static header switch must reflect the persisted Auto state at boot (it is no longer re-rendered by renderFixtures) */
     renderOverflow();
     renderFixtures();
     renderResults();
