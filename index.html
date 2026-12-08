@@ -705,6 +705,7 @@
       }
       .fx-edit:active{ background:var(--gold-soft); }
       .sheet .field input,.sheet .field select{ background:var(--chip); }
+      .sheet .field input + select{ margin-top:6px; }
       .sheet .fx-2col{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
       .sheet .fx-2col .field{ margin-bottom:12px; min-width:0; }
       .sheet-scroll{ max-height:82vh; overflow-y:auto; }
@@ -1038,6 +1039,7 @@
       <section class="page" id="page-fixtures">
         <h2 class="page-title">ပွဲစဉ်</h2>
         <button class="fx-add-btn" id="addFixtureOpen">＋ ပွဲစဉ် အသစ် ထည့်ရန်</button>
+        <button class="set-btn" id="remoteFixturesRefresh" style="margin-bottom:8px">↻ ပွဲစဉ် ဆွဲမည်</button>
         <div id="fixtureList"></div>
       </section>
 
@@ -1088,7 +1090,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.56 · versionCode 67</div>
+        <div class="set-version">v2.58 · versionCode 69</div>
       </section>
     </main>
 
@@ -1172,6 +1174,7 @@
         </div>
         <div class="field">
           <label for="fHomePick">အိမ်ရှင် အသင်း ရွေးရန် (စာရင်း)</label>
+          <input id="fHomeFilter" type="text" autocomplete="off" placeholder="အသင်း ရှာရန် — ဥပမာ မန် / man" />
           <select id="fHomePick"></select>
         </div>
         <div class="fx-2col">
@@ -1186,6 +1189,7 @@
         </div>
         <div class="field">
           <label for="fAwayPick">ဧည့်သည် အသင်း ရွေးရန် (စာရင်း)</label>
+          <input id="fAwayFilter" type="text" autocomplete="off" placeholder="အသင်း ရှာရန် — ဥပမာ မန် / man" />
           <select id="fAwayPick"></select>
         </div>
         <div class="fx-2col">
@@ -2364,6 +2368,157 @@
       el.textContent = info ? (info.date + ' \u00b7 ' + info.count) : '\u2014';
     }
     loadCachedRemoteTeams(); /* v2.47 — last fetched list, before the first Board render */
+    /* ================= v2.57 — fixture auto-load (Pho Dec 8 16:33
+       "ဆောက်ပေးပါ" + Dec 8 16:48 "ပြီးမှအော်တိုထပ်တင်မယ်"): the day's
+       fixtures pull themselves in, the way team names do (v2.47). The
+       VPS publisher reads the 23မောင်း feed's PocketBase rows (read-only
+       — it never writes to PocketBase or any 23မောင်း data) and commits
+       fixtures-today.json to the repo via the Worker
+       (fl.23ledger.com/api/fixtures); the app fetches it on boot.
+       Same rules as the team fetch: non-blocking, never holds up boot,
+       silent when offline. Merged fixtures carry NO prices (blank
+       bodyPrice/ou — Pho types prices in the afternoon, as now).
+       Merge is additive only — a re-fetch never deletes a fixture, and
+       never duplicates one already here (same match = same home+away
+       pair on the same date, either orientation, names resolved through
+       canonTeam so Man Utd == Manchester United). A fixture Pho deleted
+       stays deleted across restarts: loadCachedRemoteFixtures() restores
+       the last fetched raw bytes, so an unchanged file skips the merge. */
+    var FIXTURES_URL = 'https://fl.23ledger.com/fixtures-today.json';
+    var REMOTE_FIXTURES_KEY = 'offfl_remote_fixtures';
+    var REMOTE_FIXTURES_AT_KEY = 'offfl_remote_fixtures_at';
+    var REMOTE_FIXTURES_TIMEOUT_MS = 8000;
+    var REMOTE_FIXTURES_MAX = 300;
+    var REMOTE_FIXTURES_MAX_BYTES = 500 * 1024;
+    var remoteFixturesRaw = '';
+    var remoteFixturesAt = 0;
+    var remoteFixtureSeq = 0;
+    /* Validate the fetched payload: { v:1, footballDay, generatedAt,
+       fixtures: [...] }; each fixture has the app's own field names. */
+    function validateRemoteFixtures(obj){
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+      if (obj.v !== 1) return false;
+      if (typeof obj.footballDay !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(obj.footballDay)) return false;
+      if (typeof obj.generatedAt !== 'string' || Number.isNaN(Date.parse(obj.generatedAt))) return false;
+      if (!Array.isArray(obj.fixtures) || obj.fixtures.length > REMOTE_FIXTURES_MAX) return false;
+      for (var i = 0; i < obj.fixtures.length; i++){
+        var f = obj.fixtures[i];
+        if (!f || typeof f !== 'object' || Array.isArray(f)) return false;
+        if (typeof f.home !== 'string' || !f.home.trim() || f.home.length > 80) return false;
+        if (typeof f.away !== 'string' || !f.away.trim() || f.away.length > 80) return false;
+        if (f.home.trim().toLowerCase() === f.away.trim().toLowerCase()) return false;
+        if (typeof f.homeMm !== 'string' || typeof f.awayMm !== 'string') return false;
+        if (typeof f.leagueEn !== 'string' || !f.leagueEn.trim() || f.leagueEn.length > 60) return false;
+        if (typeof f.leagueMm !== 'string') return false;
+        if (typeof f.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(f.date)) return false;
+        if (typeof f.time !== 'string' || !/^\d{1,2}:\d{2}$/.test(f.time)) return false;
+        if (typeof f.kickoffUtc !== 'string' || Number.isNaN(Date.parse(f.kickoffUtc))) return false;
+      }
+      return true;
+    }
+    /* Same match? Same date + same team pair (either orientation),
+       names resolved through canonTeam so aliases/short forms match. */
+    function sameRemoteMatch(a, b){
+      if (a.date !== b.date) return false;
+      var ah = canonTeam(a.home), aa = canonTeam(a.away);
+      var bh = canonTeam(b.home), ba = canonTeam(b.away);
+      return (ah === bh && aa === ba) || (ah === ba && aa === bh);
+    }
+    /* Merge one fetched list into matches. Returns the number added.
+       Existing fixtures (manual or auto-added earlier) are never
+       touched; a merged fixture keeps the remote league tag and blank
+       prices. Teams are taught so the Board resolves them. */
+    function mergeRemoteFixtures(list){
+      if (!Array.isArray(list)) return 0;
+      var added = 0;
+      list.forEach(function(f){
+        var home = canonTeam(f.home), away = canonTeam(f.away);
+        var dup = false;
+        for (var i = 0; i < matches.length; i++){
+          if (sameRemoteMatch({ date: f.date, home: home, away: away }, matches[i])){ dup = true; break; }
+        }
+        if (dup) return;
+        var homeMm = (TEAM_MM[home] || f.homeMm || '');
+        var awayMm = (TEAM_MM[away] || f.awayMm || '');
+        var mt = { id: 'm' + Date.now().toString(36) + (remoteFixtureSeq++).toString(36), date: f.date, time: f.time,
+          leagueMm: f.leagueMm, leagueEn: f.leagueEn, home: home, away: away,
+          homeMm: homeMm, awayMm: awayMm, bodyPrice: '', bodySide: 'home', ou: '',
+          scoreH: 0, scoreA: 0, ft: false, changed: false, amtH: 0, amtA: 0 };
+        matches.push(mt);
+        teachTeamName(home, homeMm);
+        teachTeamName(away, awayMm);
+        added++;
+      });
+      if (added > 0){
+        persist();
+        renderFixtures(); renderLedger(); renderResults(); renderPrices();
+      }
+      return added;
+    }
+    function storeRemoteFixtures(raw){
+      remoteFixturesRaw = raw;
+      remoteFixturesAt = Date.now();
+      try { localStorage.setItem(REMOTE_FIXTURES_KEY, raw); } catch (e) {}
+      try { localStorage.setItem(REMOTE_FIXTURES_AT_KEY, String(remoteFixturesAt)); } catch (e) {}
+    }
+    /* Load the cached fixtures JSON (last successful fetch) so a
+       re-fetch of the SAME file skips the merge — a fixture Pho deleted
+       stays deleted across restarts. The fixtures themselves live in
+       matches (persisted); this only restores the skip-check bytes. */
+    function loadCachedRemoteFixtures(){
+      var raw = '';
+      var at = 0;
+      try { raw = localStorage.getItem(REMOTE_FIXTURES_KEY) || ''; } catch (e) { raw = ''; }
+      try { at = Number(localStorage.getItem(REMOTE_FIXTURES_AT_KEY) || 0) || 0; } catch (e) { at = 0; }
+      if (!raw) return false;
+      var obj = null;
+      try { obj = JSON.parse(raw); } catch (e) { return false; }
+      if (!validateRemoteFixtures(obj)) return false;
+      remoteFixturesRaw = raw;
+      remoteFixturesAt = at;
+      return true;
+    }
+    /* Fetch the day's fixtures now. Non-blocking: callers never await
+       it for boot. On success the new fixtures are merged + the pages
+       re-rendered; on ANY failure (offline, timeout, non-200, bad JSON,
+       validation) it fails SILENTLY — the app keeps working from the
+       manual fixtures. Manual refresh (manual=true) reports briefly via
+       toast(): 'added N' / 'no new fixtures' / 'already latest' /
+       'no connection'. Returns a promise (the number added, or false
+       when nothing changed). */
+    function fetchRemoteFixtures(manual){
+      if (typeof fetch !== 'function'){ if (manual) toast('no connection'); return Promise.resolve(false); }
+      var ctrl = null, timer = null;
+      if (typeof AbortController !== 'undefined'){
+        try {
+          ctrl = new AbortController();
+          timer = setTimeout(function(){ try { ctrl.abort(); } catch (e) {} }, REMOTE_FIXTURES_TIMEOUT_MS);
+        } catch (e) { ctrl = null; }
+      }
+      var opts = ctrl ? { signal: ctrl.signal } : {};
+      return fetch(FIXTURES_URL, opts).then(function(res){
+        if (!res || !res.ok) throw new Error('http ' + (res && res.status));
+        return res.text();
+      }).then(function(raw){
+        if (typeof raw !== 'string' || raw.length > REMOTE_FIXTURES_MAX_BYTES) throw new Error('too big');
+        var obj = JSON.parse(raw);
+        if (!validateRemoteFixtures(obj)) throw new Error('invalid');
+        if (raw === remoteFixturesRaw){
+          if (manual) toast('already latest');
+          return false;
+        }
+        var added = mergeRemoteFixtures(obj.fixtures);
+        storeRemoteFixtures(raw);
+        if (manual) toast(added > 0 ? ('ပွဲစဉ် ' + added + ' ပွဲ ထည့်ပြီး ✓') : 'ပွဲစဉ် အသစ် မရှိပါ');
+        return added;
+      }).catch(function(){
+        if (manual) toast('no connection');
+        return false;
+      }).then(function(r){
+        if (timer) clearTimeout(timer);
+        return r;
+      });
+    }
     /* ================= v2.48 — upload a team Pho adds to the shared online list (Pho Dec 6 21:14) =================
        v2.47's fetch lets one update reach all phones, but adding a name
        still went through Muse. Now Pho's own phone can push a name he
@@ -5177,11 +5332,11 @@
     /* ================= အသင်း ရွေးစာရင်း — ရွေးထားတဲ့ လိဂ် တစ်ခုတည်းရဲ့ အသင်းတွေပဲ =================
        ပရီးမီးယား ရွေးထားရင် ပရီးမီးယား အသင်းတွေပဲ၊ စီးရီးအေ ရွေးထားရင် စီးရီးအေ အသင်းတွေပဲ ကျတယ်။
        လိဂ် အားလုံးရဲ့ အသင်းတွေ ရောပြီး မပြတော့ဘူး — ရွေးရ မခက်တော့ဘူး။ */
+    /* v2.58 — the full team list for the selected league lives here
+       (built by fillTeamPicks); the filter only re-renders the dropdown. */
+    var teamPickItems = [];
     function fillTeamPicks(){
       var leagueEn = document.getElementById('fLeague').value;
-      var homePick = document.getElementById('fHomePick');
-      var awayPick = document.getElementById('fAwayPick');
-      var prevHome = homePick.value, prevAway = awayPick.value;
       var items = [];
       if (leagueEn && leagueEn !== '__new__'){
         if (isUefaLeague(leagueEn)){
@@ -5205,19 +5360,49 @@
           if (mt.away && !seen[mt.away]){ seen[mt.away] = true; items.push({ en: mt.away, mm: mt.awayMm || TEAM_MM[mt.away] || '' }); }
         });
       }
+      teamPickItems = items;
+      /* v2.58 — a league rebuild clears both filters, so a stale filter
+         can never hide a new league's teams (league change / sheet open
+         both come through here). Null-guarded: a phone holding old HTML
+         with new JS must not throw at boot. */
+      var hf = document.getElementById('fHomeFilter'); if (hf) hf.value = '';
+      var af = document.getElementById('fAwayFilter'); if (af) af.value = '';
+      renderTeamPick('home');
+      renderTeamPick('away');
+    }
+    /* v2.58 — team-picker search filter (Pho Dec 8 17:14: "အသင်းရွေးရတာ
+       ငါအသက်ထွက်တော့မယ်"): v2.56 offers ALL 664 catalog teams for a UEFA
+       league, so finding one team in a plain <select> means scrolling
+       forever. A filter input sits above EACH team dropdown; typing
+       filters that dropdown live — substring match on the English name
+       AND the Myanmar name, case-insensitive ("man" finds Man Utd /
+       Man City, "မန်" finds မန်ယူ / မန်စီးတီး). Clearing the filter
+       restores the full list for the selected league. The filter only
+       re-renders the dropdown — picking from a filtered list goes
+       through the same pickTeam path as the full list. */
+    function renderTeamPick(which){
+      var pick = document.getElementById(which === 'home' ? 'fHomePick' : 'fAwayPick');
+      var filterEl = document.getElementById(which === 'home' ? 'fHomeFilter' : 'fAwayFilter');
+      var q = filterEl ? filterEl.value.trim() : '';
+      var lq = q.toLowerCase();
+      var prev = pick.value;
+      var items = teamPickItems.filter(function(t){
+        if (!q) return true;
+        if (t.en.toLowerCase().indexOf(lq) !== -1) return true;
+        if (t.mm && t.mm.indexOf(q) !== -1) return true;
+        return false;
+      });
       var html;
-      if (items.length){
+      if (teamPickItems.length){
         html = '<option value="">— အသင်း ရွေးရန် —</option>' + items.map(function(t){
           return '<option value="' + esc(t.en) + '">' + esc(t.en) + (t.mm ? ' · ' + esc(t.mm) : '') + '</option>';
         }).join('');
       } else {
         html = '<option value="">— ဒီလိဂ်အတွက် အသင်းစာရင်း မရှိသေးပါ · အောက်မှာ ရိုက်ထည့်ပါ —</option>';
       }
-      homePick.innerHTML = html;
-      awayPick.innerHTML = html;
-      /* အရင် ရွေးထားတဲ့ အသင်း ဒီလိဂ်ထဲ ရှိသေးရင် ပြန်ထား၊ မရှိတော့ရင် ရှင်းလိုက် */
-      homePick.value = (prevHome && items.some(function(t){ return t.en === prevHome; })) ? prevHome : '';
-      awayPick.value = (prevAway && items.some(function(t){ return t.en === prevAway; })) ? prevAway : '';
+      pick.innerHTML = html;
+      /* အရင် ရွေးထားတဲ့ အသင်း filter ထဲ ရှိသေးရင် ပြန်ထား၊ မရှိတော့ရင် ရှင်းလိုက် */
+      pick.value = (prev && items.some(function(t){ return t.en === prev; })) ? prev : '';
     }
     function catalogTeam(en){
       for (var i=0;i<TEAM_CATALOG.length;i++) if (TEAM_CATALOG[i].en === en) return TEAM_CATALOG[i];
@@ -5232,6 +5417,11 @@
     }
     document.getElementById('fHomePick').addEventListener('change', function(){ pickTeam('home'); });
     document.getElementById('fAwayPick').addEventListener('change', function(){ pickTeam('away'); });
+    /* v2.58 — filter typing re-renders only that side's dropdown (null-guarded: old HTML + new JS must not throw at boot). */
+    var _fHomeFilter = document.getElementById('fHomeFilter');
+    if (_fHomeFilter) _fHomeFilter.addEventListener('input', function(){ renderTeamPick('home'); });
+    var _fAwayFilter = document.getElementById('fAwayFilter');
+    if (_fAwayFilter) _fAwayFilter.addEventListener('input', function(){ renderTeamPick('away'); });
     function syncLeagueNew(){
       document.getElementById('fLeagueNew').style.display =
         document.getElementById('fLeague').value === '__new__' ? 'block' : 'none';
@@ -5723,6 +5913,8 @@
     });
     document.getElementById('teamNamesAdd').addEventListener('click', function(){ openTeamNameSheet(''); });
     document.getElementById('remoteTeamsRefresh').addEventListener('click', function(){ fetchRemoteTeams(true); }); /* v2.47 — manual team-list refresh */
+    var rfrBtn = document.getElementById('remoteFixturesRefresh');
+    if (rfrBtn) rfrBtn.addEventListener('click', function(){ fetchRemoteFixtures(true); }); /* v2.57 — manual fixture refresh (null-guarded: a phone holding old HTML with new JS must not throw at boot) */
     document.getElementById('teamNamesList').addEventListener('click', function(e){
       var ed = e.target.closest('[data-tn-edit]');
       if (ed){ openTeamNameSheetEdit(ed.getAttribute('data-tn-edit')); return; }
@@ -5868,6 +6060,8 @@
     updateBadge();
     renderSettings();
     fetchRemoteTeams(false); /* v2.47 — non-blocking: never holds up boot; silent when offline */
+    loadCachedRemoteFixtures(); /* v2.57 — restores the skip-check so a deleted auto fixture stays deleted */
+    fetchRemoteFixtures(false); /* v2.57 — non-blocking: never holds up boot; silent when offline */
     document.documentElement.lang = lang;
     if (lang === 'en') applyI18n();
     startI18nObserver();
