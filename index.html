@@ -1111,7 +1111,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.62 · versionCode 73</div>
+        <div class="set-version">v2.63 · versionCode 74</div>
       </section>
     </main>
 
@@ -1797,6 +1797,92 @@
         persist();
       }
       return dropped;
+    }
+    /* v2.63 — repair WRONG-TEAM stored rows (Pho Dec 8 22:15:
+       "pwe htut ta pay shi taw tal"): his phone holds TWO rows for
+       the same real match — "Bayern Munich vs Slavia Sofia" (body
+       2-40, OU 4=, prices HE entered) next to "Bayern Munich vs
+       Slavia Praha" (blank prices) for Dec 8 UCL — while the live
+       feed has ONLY "Bayern Munchen vs Slavia Praha". "Slavia Sofia"
+       is a REAL separate Bulgarian club in the catalog, so NO global
+       alias is added (it must stay its own team). Instead this
+       ONE-TIME repair merges the pair on load: when two stored rows
+       share date + league and differ only by a known wrong team
+       (table below), the WRONG row folds into the RIGHT row — blank
+       prices/scores move over, voucher legs are repointed to the
+       right row (matchId + teamEn), and the wrong row is removed
+       ONLY once it carries no legs. Idempotent: after the first run
+       no pair remains. The AEK pair is covered the same way — bare
+       "AEK" has NO alias to "AEK Athens" in the map, so a stored
+       bare-AEK row never dedupes with the feed's "AEK Athens" row;
+       if such a pair exists on the phone it merges here, otherwise
+       this entry is a no-op and the AEK reappearance is fully
+       explained by the deleted-list fix (Fix 1: Pho deleted the feed
+       row and the next republish re-added it). Same-side only: the
+       wrong/right teams must sit on the SAME side (both home or both
+       away) in the two rows, so a leg's home/away pick stays correct
+       after repointing. Defined here with the other migrations, but
+       CALLED in the late boot sequence before the first render:
+       matchDedupeKey / canonTeam are built AFTER restore() runs, so
+       calling it here would throw. */
+    var WRONG_TEAM_FIX = [
+      { wrong: 'Slavia Sofia', right: 'Slavia Praha' },
+      { wrong: 'AEK', right: 'AEK Athens' }
+    ];
+    function repairWrongTeamRows(){
+      var repaired = 0;
+      WRONG_TEAM_FIX.forEach(function(pair){
+        var wrongC = canonTeam(pair.wrong), rightC = canonTeam(pair.right);
+        var wrongRows = matches.filter(function(mt){
+          return canonTeam(mt.home) === wrongC || canonTeam(mt.away) === wrongC;
+        });
+        wrongRows.forEach(function(wrong){
+          var wrongSide = canonTeam(wrong.home) === wrongC ? 'home' : 'away';
+          var other = wrongSide === 'home' ? canonTeam(wrong.away) : canonTeam(wrong.home);
+          var right = null;
+          for (var i = 0; i < matches.length; i++){
+            var mt = matches[i];
+            if (mt.id === wrong.id) continue;
+            if (mt.date !== wrong.date) continue;
+            if (normLeagueKey(mt.leagueEn) !== normLeagueKey(wrong.leagueEn)) continue;
+            var sideTeam = wrongSide === 'home' ? canonTeam(mt.home) : canonTeam(mt.away);
+            var otherTeam = wrongSide === 'home' ? canonTeam(mt.away) : canonTeam(mt.home);
+            if (sideTeam === rightC && otherTeam === other){ right = mt; break; }
+          }
+          if (!right) return;
+          /* Carry the entered prices (with their side) and any score /
+             changed state over — only where the right row is blank. */
+          if (!right.bodyPrice && wrong.bodyPrice){ right.bodyPrice = wrong.bodyPrice; right.bodySide = wrong.bodySide; }
+          if (!right.ou && wrong.ou) right.ou = wrong.ou;
+          if ((right.scoreH === 0 && right.scoreA === 0 && !right.ft) && (wrong.scoreH !== 0 || wrong.scoreA !== 0 || wrong.ft)){
+            right.scoreH = wrong.scoreH; right.scoreA = wrong.scoreA; right.ft = wrong.ft;
+          }
+          if (wrong.changed) right.changed = true;
+          if (!right.amtH && wrong.amtH) right.amtH = wrong.amtH;
+          if (!right.amtA && wrong.amtA) right.amtA = wrong.amtA;
+          /* Repoint voucher legs (matchId + teamEn) to the right row —
+             the pick (home/away) stays valid because both rows have
+             the teams on the same sides. After this the wrong row
+             carries no legs and is safe to remove. */
+          vouchers.forEach(function(v){
+            (v.legs || []).forEach(function(l){
+              if (l.matchId !== wrong.id) return;
+              l.matchId = right.id;
+              if (l.teamEn === wrong.home) l.teamEn = right.home;
+              else if (l.teamEn === wrong.away) l.teamEn = right.away;
+            });
+          });
+          var stillUsed = vouchers.some(function(v){ return (v.legs || []).some(function(l){ return l.matchId === wrong.id; }); });
+          if (!stillUsed){
+            matches = matches.filter(function(mt){ return mt.id !== wrong.id; });
+            repaired++;
+          } else {
+            console.warn('[football-ledger] wrong-team row kept (legs could not be repointed): ' + wrong.id);
+          }
+        });
+      });
+      if (repaired){ persist(); }
+      return repaired;
     }
     /* v2.62 — classify a fixture as auto-loaded (Pho Dec 8 21:23:
        "a khu kha lute pate hta chain a hma pya hta ta a koun pyout
@@ -2489,8 +2575,12 @@
        never duplicates one already here (same match = same home+away
        pair on the same date, either orientation, names resolved through
        canonTeam so Man Utd == Manchester United). A fixture Pho deleted
-       stays deleted across restarts: loadCachedRemoteFixtures() restores
-       the last fetched raw bytes, so an unchanged file skips the merge. */
+       stays deleted across restarts: v2.63 records every deleted
+       fixture's matchDedupeKey in a persistent localStorage map
+       (offfl_deleted_fixtures) and the merge skips any fetched fixture
+       whose key is in it - the raw-bytes skip in loadCachedRemoteFixtures
+       alone could NOT protect it, because the publisher republishes a
+       new file (new generatedAt) every 30 minutes. */
     var FIXTURES_URL = 'https://fl.23ledger.com/fixtures-today.json';
     var REMOTE_FIXTURES_KEY = 'offfl_remote_fixtures';
     var REMOTE_FIXTURES_AT_KEY = 'offfl_remote_fixtures_at';
@@ -2500,6 +2590,59 @@
     var remoteFixturesRaw = '';
     var remoteFixturesAt = 0;
     var remoteFixtureSeq = 0;
+    /* v2.63 — DELETED fixtures stay deleted (Pho Dec 8 22:15:
+       "Bayern ne AEK ne phyat le pyan paw lar ta pay?"). The old
+       protection was ONLY the raw-bytes skip-check in
+       fetchRemoteFixtures (raw === remoteFixturesRaw -> skip the
+       merge) — but the VPS publisher publishes a NEW
+       fixtures-today.json every 30 minutes with a new generatedAt, so
+       the raw ALWAYS differs and the merge re-added any fixture Pho
+       deleted (it matched nothing left in the store). Now every
+       delete records the fixture's matchDedupeKey in a PERSISTENT
+       localStorage map (offfl_deleted_fixtures); the merge skips any
+       fetched fixture whose key is in the map, forever. Keys carry
+       the date, so entries older than 30 days are pruned on load
+       (the feed only ever covers the current football day — an old
+       key can never match a fresh fetch). The list grows only by one
+       short key per fixture Pho deletes; with pruning it stays tiny.
+       Deleting a fixture WITH voucher legs is still refused by the
+       sheet (existing rule) — the map only ever holds keys of
+       fixtures that were actually deleted, never of money-carrying
+       ones. */
+    var DELETED_FIXTURES_KEY = 'offfl_deleted_fixtures';
+    var DELETED_FIXTURES_PRUNE_DAYS = 30;
+    function loadDeletedFixtureKeys(){
+      var map = {};
+      try {
+        var raw = localStorage.getItem(DELETED_FIXTURES_KEY) || '';
+        var o = raw ? JSON.parse(raw) : null;
+        if (o && typeof o === 'object' && !Array.isArray(o)) map = o;
+      } catch (e) { map = {}; }
+      /* Prune keys older than 30 days (key = date|LEAGUE|team|team,
+         so the date is the part before the first '|'; ISO dates
+         compare lexicographically). A pruned key can never match a
+         fresh fetch: the feed only covers the current football day.
+         Written directly (not via saveDeletedFixtureKeys) because
+         this runs before the module var below is assigned. */
+      var cutoff = new Date(Date.now() - DELETED_FIXTURES_PRUNE_DAYS * 864e5).toISOString().slice(0, 10);
+      var pruned = false;
+      Object.keys(map).forEach(function(k){
+        var d = String(k).split('|')[0];
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < cutoff){ delete map[k]; pruned = true; }
+      });
+      if (pruned){ try { localStorage.setItem(DELETED_FIXTURES_KEY, JSON.stringify(map)); } catch (e) {} }
+      return map;
+    }
+    function saveDeletedFixtureKeys(){
+      try { localStorage.setItem(DELETED_FIXTURES_KEY, JSON.stringify(deletedFixtureKeys)); } catch (e) {}
+    }
+    function isDeletedFixture(key){ return !!deletedFixtureKeys[key]; }
+    function recordDeletedFixture(mt){
+      if (!mt) return;
+      deletedFixtureKeys[matchDedupeKey(mt)] = 1;
+      saveDeletedFixtureKeys();
+    }
+    var deletedFixtureKeys = loadDeletedFixtureKeys();
     /* v2.62 — Auto ပွဲစဉ် ON/OFF (Pho Dec 8 20:42 + 21:23).
        A SMALL slide switch in the fixtures page header (top-right,
        same row as the pwe zin title), labelled Auto, persisted in
@@ -2592,9 +2735,15 @@
       var added = 0;
       list.forEach(function(f){
         var home = canonTeam(f.home), away = canonTeam(f.away);
+        var probe = { date: f.date, home: home, away: away, leagueEn: f.leagueEn };
+        /* v2.63 — Pho deleted this fixture: never re-add it, no matter
+           how many times the publisher republishes (the deleted list
+           above is the protection now; the raw-bytes skip alone could
+           not do it). */
+        if (isDeletedFixture(matchDedupeKey(probe))) return;
         var dup = false;
         for (var i = 0; i < matches.length; i++){
-          if (sameRemoteMatch({ date: f.date, home: home, away: away, leagueEn: f.leagueEn }, matches[i])){ dup = true; break; }
+          if (sameRemoteMatch(probe, matches[i])){ dup = true; break; }
         }
         if (dup) return;
         var homeMm = (TEAM_MM[home] || f.homeMm || '');
@@ -5834,6 +5983,12 @@
         return;
       }
       var id = fixtureCtx.id;
+      /* v2.63 — record the deleted fixture's key FIRST, so the next
+         auto fetch (the publisher republishes every 30 min) cannot
+         re-add it. The voucher check above already refused deletes
+         of money-carrying fixtures, so only a truly deleted key
+         lands here. */
+      recordDeletedFixture(matchById(id));
       matches = matches.filter(function(m){ return m.id !== id; });
       persist();
       renderFixtures(); renderLedger(); renderResults(); renderPrices();
@@ -6334,6 +6489,7 @@
     renderDaily();
     renderWeekly();
     fillTeamPicks();
+    repairWrongTeamRows(); /* v2.63 — wrong-team pairs (Bayern/Slavia, AEK) merged BEFORE the first render (same late-boot reason as dedupeStoredMatches) */
     dedupeStoredMatches(); /* v2.61d — stored duplicate fixtures cleaned BEFORE the first render (called here, not with the other migrations, because matchDedupeKey needs canonTeam/ALIASES, built above) */
     stampAutoFixtures(); /* v2.62 — pre-v2.62 stored rows classified against the cached remote JSON BEFORE the first render (same late-boot reason: matchDedupeKey needs canonTeam/ALIASES) */
     syncAutoFixturesSwitch(); /* v2.62 — the static header switch must reflect the persisted Auto state at boot (it is no longer re-rendered by renderFixtures) */
