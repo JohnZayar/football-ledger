@@ -1088,7 +1088,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.55 · versionCode 66</div>
+        <div class="set-version">v2.56 · versionCode 67</div>
       </section>
     </main>
 
@@ -5120,6 +5120,29 @@
     var fixtureOverlay = document.getElementById('fixtureOverlay');
     var fixtureCtx = null; /* { id:null } = အသစ် · { id:'m..' } = ပြင် */
     var fixtureDelArmed = false, fixtureDelTimer = null;
+    /* v2.56 — UEFA competitions in the league picker (Pho Dec 8 16:34):
+       "ဒီထဲမှာမပါတာ" — the picker had NO Champions League / Europa
+       League, so Pho could not even tag a UCL/UEL fixture manually.
+       These are COMPETITIONS, not team leagues — fixed picker entries
+       ONLY, never TEAM_CATALOG tags (no team carries lg "CHAMPIONS
+       LEAGUE"). The auto-load publisher (v2.57) tags its fixtures with
+       these exact names. EUROPA CONFERENCE LEAGUE: Pho approved it in
+       the feed Nov 28 (UEFA 3rd competition). */
+    var UEFA_LEAGUES = [
+      { en:'CHAMPIONS LEAGUE', mm:'ချန်ပီယံလိဂ်' },
+      { en:'EUROPA LEAGUE', mm:'ယူရိုပါလိဂ်' },
+      { en:'EUROPA CONFERENCE LEAGUE', mm:'ယူရိုပါ ကွန်းဖရန့်လိဂ်' }
+    ];
+    function isUefaLeague(en){ return UEFA_LEAGUES.some(function(l){ return l.en === en; }); }
+    /* v2.56b — INTERNATIONAL (Pho Dec 8 16:38: "နိုင်ငံပွဲတွေလာရင်လဲ
+       ထည့်ရဦးမယ်"): national-team matches. Same fixed-picker mechanism
+       as the UEFA leagues, but NOT a UEFA league — the team picker must
+       NOT offer club teams for it (national teams are not in the club
+       catalog; Pho types the country names via the type-below path).
+       Do NOT invent a national-team list here; when the matches come,
+       Pho will say which national teams to add to the catalog. */
+    var INTL_LEAGUE = { en:'INTERNATIONAL', mm:'နိုင်ငံပွဲ' };
+    function isIntlLeague(en){ return en === INTL_LEAGUE.en; }
     function leagueList(){
       var seen = {}, out = [];
       matches.forEach(function(mt){
@@ -5132,6 +5155,16 @@
       var seen = {}, all = [];
       leagueList().forEach(function(l){ if (!seen[l.en]){ seen[l.en] = true; all.push(l); } });
       TEAM_CATALOG.forEach(function(t){ if (!seen[t.lg]){ seen[t.lg] = true; all.push({ mm: t.lgMm, en: t.lg }); } });
+      /* v2.56 — UEFA competitions are FIXED picker entries (Pho Dec 8
+         16:34): they never come from leagueList() (no fixture yet) or
+         TEAM_CATALOG (no team carries them as lg). Dedupe via seen, so
+         a fixture already tagged CHAMPIONS LEAGUE does not double them.
+         Listed before the "+ လိဂ် အသစ်" option, like every other league. */
+      UEFA_LEAGUES.forEach(function(l){ if (!seen[l.en]){ seen[l.en] = true; all.push(l); } });
+      /* v2.56b — INTERNATIONAL fixed entry (Pho Dec 8 16:38), same
+         dedupe as the UEFA ones: a fixture already tagged
+         INTERNATIONAL does not double it. */
+      if (!seen[INTL_LEAGUE.en]){ seen[INTL_LEAGUE.en] = true; all.push(INTL_LEAGUE); }
       var opts = all.map(function(l){
         return '<option value="' + esc(l.en) + '"' + (l.en === selectedEn ? ' selected' : '') + '>' + esc(l.mm) + ' · ' + esc(l.en) + '</option>';
       }).join('');
@@ -5151,7 +5184,18 @@
       var prevHome = homePick.value, prevAway = awayPick.value;
       var items = [];
       if (leagueEn && leagueEn !== '__new__'){
-        TEAM_CATALOG.forEach(function(t){ if (t.lg === leagueEn) items.push({ en: t.en, mm: t.mm }); });
+        if (isUefaLeague(leagueEn)){
+          /* v2.56 — a UEFA competition has no lg in TEAM_CATALOG (its
+             teams play in domestic leagues), so filtering by lg would
+             offer NOTHING ("အသင်းစာရင်း မရှိသေးပါ"). Offer the whole
+             catalog — Barcelona, Man City, PSG, Bayern, Sporting,
+             Galatasaray... all pickable from the dropdown without
+             typing. The fixture-team loop below still adds any team
+             already used in that league (dedupe via seen). */
+          TEAM_CATALOG.forEach(function(t){ items.push({ en: t.en, mm: t.mm }); });
+        } else {
+          TEAM_CATALOG.forEach(function(t){ if (t.lg === leagueEn) items.push({ en: t.en, mm: t.mm }); });
+        }
         /* ဒီလိဂ်ထဲ အရင် ရိုက်ထည့်ထားဖူးတဲ့ (catalog ထဲ မပါတဲ့) အသင်းတွေလည်း သူ့လိဂ်ထဲမှာပဲ ထည့်ပေး */
         var seen = {};
         items.forEach(function(t){ seen[t.en] = true; });
@@ -5257,6 +5301,16 @@
           for (var ci=0; ci<TEAM_CATALOG.length; ci++){
             if (TEAM_CATALOG[ci].lg === leagueSel){ found = { mm: TEAM_CATALOG[ci].lgMm, en: TEAM_CATALOG[ci].lg }; break; }
           }
+        }
+        /* v2.56 — UEFA fallback (Pho Dec 8 16:34): leagueList() and
+           TEAM_CATALOG BOTH miss a UEFA league with no fixture yet, so
+           saving a UCL fixture would have been blocked with
+           "လိဂ် ရွေးပါ". The fixed UEFA entries resolve it. */
+        if (!found){
+          UEFA_LEAGUES.forEach(function(l){ if (l.en === leagueSel) found = l; });
+          /* v2.56b — INTERNATIONAL resolves the same way, so saving a
+             national-team fixture is not blocked with "လိဂ် ရွေးပါ". */
+          if (!found && leagueSel === INTL_LEAGUE.en) found = INTL_LEAGUE;
         }
         if (!found){ toast('လိဂ် ရွေးပါ'); return; }
         leagueMm = found.mm; leagueEn = found.en;
