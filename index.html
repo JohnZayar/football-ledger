@@ -1095,7 +1095,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.59 · versionCode 70</div>
+        <div class="set-version">v2.60 · versionCode 71</div>
       </section>
     </main>
 
@@ -3680,6 +3680,24 @@
       var pMap = filter ? personMatchAmounts(filter) : null;
       var nets = matchNets();
       var dayMs = dayMatches();
+      /* v2.60 — closed leagues stay hidden in the ledger too (Pho
+         Dec 8 18:07, phone-checking v2.59: "ပွဲစဥ်မှာပိတ်ထားတယ်
+         လည်ဂျာမှာအကုန်ပေါ်နေတယ်"): the SAME offfl_closed_leagues
+         set the fixtures page uses (v2.59) and the SAME helpers
+         (isLeagueClosed). A fixture whose league is closed does
+         not render here either — display-only, the store is
+         untouched, so the Board, vouchers and settlement still
+         see it. SAFETY (never hide money): a fixture that already
+         has any voucher/bet leg today ALWAYS shows, even when its
+         league is closed — the legs come from today's vouchers
+         (dayVouchers), keyed by matchId, so a bet Pho already
+         took can never disappear from the ledger. The toggle
+         itself stays on the ပွဲစဉ် page only — no toggle buttons
+         are added here. */
+      var voucherMatchIds = {};
+      dayVouchers().forEach(function(v){ v.legs.forEach(function(l){ if (l.matchId) voucherMatchIds[l.matchId] = 1; }); });
+      var hiddenClosed = 0;
+      dayMs = dayMs.filter(function(mt){ if (isLeagueClosed(mt.leagueEn) && !voucherMatchIds[mt.id]){ hiddenClosed++; return false; } return true; });
       /* v2.37 — ပွဲစကန်ပြီးပွဲ အလိုလို ဖျောက် (Pho Dec 6 01:02):
          ဒီနေ့ပဲ၊ ခလုတ် OFF မှ ဖျောက်; ပွဲအကုန် ON ဆို အားလုံးပြန်; တခြားနေ့ = အားလုံးပြ။
          ဖျောက်တာ display ပဲ — matchNets/အချုပ် က ဘောက်ချာကနေ တွက်တာမို့ မပြောင်း။ */
@@ -3691,6 +3709,8 @@
       if (!dayMs.length){
         if (hiddenStarted > 0){
           ledgerMatches.innerHTML = '<div class="empty-note">ပွဲစကန်ပြီးပွဲတွေ ဖျောက်ထားတယ် · ပွဲအကုန် ကြည့်ရန် ခလုတ်နှိပ်</div>';
+        } else if (hiddenClosed > 0){
+          ledgerMatches.innerHTML = '<div class="empty-note">ပိတ်ထားတဲ့ လိဒ်တွေပဲ ရှိတယ် · ပွဲစဉ် စာမျက်နှာမှာ ဖွင့်ပါ</div>';
         } else {
           ledgerMatches.innerHTML = '<div class="empty-note">ဒီနေ့ (' + fmtDate(currentDate) + ') အတွက် ပွဲစဉ် မရှိသေးပါ · ပွဲစဉ် စာမျက်နှာမှာ ထည့်ပါ</div>';
         }
@@ -5267,6 +5287,7 @@
       if (closedLeagues[en]) delete closedLeagues[en]; else closedLeagues[en] = 1;
       saveClosedLeagues();
       renderFixtures();
+      renderLedger(); /* v2.60 — the ledger renders the same closed set, so it must refresh too */
     }
     function groupedMatches(renderRow){
       var html = '', lastLeague = null;
