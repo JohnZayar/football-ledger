@@ -694,6 +694,33 @@
       .sheet-actions{ display:flex; gap:10px; }
       .sheet-actions button{ flex:1; border:none; border-radius:11px; min-height:3.1rem; font-size:17px; font-weight:800; }
       .sheet-actions .done{ background:var(--green); color:#fff; }
+      /* v2.64 — voucher sheet Copy/Share/Print row (Pho Dec 9 10:55,
+         same trio as 2D Agent Offline v1.0.14-v1.0.17). */
+      .v-share-row{ display:flex; gap:8px; margin:0 0 10px; }
+      .v-share-row button{ flex:1; border:none; border-radius:11px; min-height:2.9rem; font-size:16px; font-weight:800; background:var(--navy); color:#fff; }
+      .v-share-row button:active{ background:var(--navy2); }
+      /* v2.64 — PRINT (Pho Dec 9 10:58: the Print button must REALLY
+         print to the actual printer — no shell button): the receipt is
+         built into #flPrintArea by printVoucher(); @media print shows
+         ONLY that area. window.print() opens the Android system print
+         dialog — the same path Agent Offline's Print uses to reach the
+         small thermal printer (Pho confirmed that path printed). */
+      #flPrintArea{ display:none; }
+      @media print {
+        body{ background:#fff !important; color:#000 !important; }
+        body > *:not(#flPrintArea){ display:none !important; }
+        #flPrintArea{ display:block !important; }
+        .fl-print-receipt{ font-family:ui-monospace, Menlo, Consolas, monospace; color:#000; max-width:320px; margin:0 auto; padding:8px; font-size:14px; line-height:1.9; }
+        .fl-pr-title{ font-size:20px; font-weight:800; text-align:center; }
+        .fl-pr-sub{ text-align:center; font-size:13px; }
+        .fl-pr-line{ border-top:2px dashed #000; margin:8px 0; }
+        .fl-pr-table{ width:100%; border-collapse:collapse; margin:4px 0 8px; font-size:13px; color:#000; }
+        .fl-pr-table th, .fl-pr-table td{ border:1px solid #000; padding:4px 8px; text-align:center; }
+        .fl-pr-table thead th{ font-weight:800; background:#eee; }
+        .fl-pr-table tfoot td{ font-weight:800; border-top:2px solid #000; }
+        .fl-pr-total{ display:flex; justify-content:space-between; font-size:16px; font-weight:800; }
+        .fl-pr-row{ display:flex; justify-content:space-between; font-size:15px; font-weight:600; }
+      }
       .sheet-actions .close{ background:var(--chip); color:var(--ink); }
       .score-edit{ display:flex; gap:10px; margin:4px 0 12px; }
       .score-col{ flex:1; min-width:0; text-align:center; }
@@ -1111,7 +1138,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.63 · versionCode 74</div>
+        <div class="set-version">v2.64 · versionCode 75</div>
       </section>
     </main>
 
@@ -1337,6 +1364,11 @@
         <h3 id="vSheetTitle">ဘောက်ချာ ပြင်/ဖျက်</h3>
         <div class="sheet-sub" id="vSheetSub"></div>
         <div id="vSheetLegs"></div>
+        <div class="v-share-row">
+          <button type="button" id="voucherCopy">ကော်ပီကူးမည်</button>
+          <button type="button" id="voucherShare">မျှဝေမည်</button>
+          <button type="button" id="voucherPrint">ပုံနှိပ်မည်</button>
+        </div>
         <button class="fx-del-btn" id="voucherDelete">ဒီ ဘောက်ချာ ဖျက်မည်</button>
         <div class="sheet-actions">
           <button class="close" id="voucherClose">ပိတ်မည်</button>
@@ -3754,7 +3786,16 @@
     });
     boardInput.addEventListener('scroll', function(){ boardBackdrop.scrollTop = boardInput.scrollTop; });
 
-    /* Paste ခလုတ် — clipboard ထဲက စာကို ဘုတ်ထဲ ထည့်ပေးတယ် */
+    /* Paste ခလုတ် — clipboard ထဲက စာကို ဘုတ်ထဲ ထည့်ပေးတယ်
+       v2.64 (Pho Dec 9 10:55, Agent Offline v1.0.16 trial PASSED on his
+       phone): the APK bridge DeviceBridge.getClipboardText() FIRST —
+       navigator.clipboard.readText() has no permission in a bare
+       file:// WebView, so the Paste button always failed in the APK
+       (it only works in Chrome/web). A bridge string (even "") is
+       authoritative — an empty clipboard pastes nothing and does NOT
+       fall through to readText; only a missing/throwing bridge falls
+       through. Read ONLY on this tap — never auto-read on board open
+       or typing (Pho: "တန်းထည့်တော့ ဘာဖြစ်ဖြစ် Paste မချလဲ ဝင်နေတာပဲ"). */
     var boardPaste = document.getElementById('boardPaste');
     boardPaste.addEventListener('click', function(){
       function insertPasted(text){
@@ -3773,6 +3814,9 @@
         var ok = false;
         try { ok = document.execCommand('paste'); } catch (e) { ok = false; }
         if (!ok) toast('ဘုတ်ကို ဖိနှိပ်ပြီး Paste နှိပ်ပါ');
+      }
+      if (typeof window !== 'undefined' && window.DeviceBridge && typeof window.DeviceBridge.getClipboardText === 'function'){
+        try { insertPasted(window.DeviceBridge.getClipboardText()); return; } catch (e) { /* fall through to readText */ }
       }
       if (navigator.clipboard && typeof navigator.clipboard.readText === 'function'){
         navigator.clipboard.readText().then(insertPasted, pasteFallback);
@@ -4374,6 +4418,238 @@
       toast('စာကြောင်း ဖျက်ပြီး');
     });
     document.getElementById('voucherClose').addEventListener('click', closeVoucherSheet);
+
+    /* ================= v2.64 — ဘောက်ချာ Copy / Share / Print =================
+       (Pho Dec 9 10:55 "ခုဏထည့်သလိုပဲနော်" — same as 2D Agent Offline
+       v1.0.14 shareText, v1.0.15 receipt-image share, v1.0.16 Paste
+       bridge, v1.0.17 Viber provider fix. The FL voucher sheet had NO
+       Copy/Share/Print buttons at all before this — only edit/delete —
+       so all three arrive together here.)
+       SHARE sends a receipt-style PNG image of the voucher (canvas,
+       600px wide, white bg, black text, bordered — same numbers,
+       amounts and Total as the voucher text). Fallback chain, never a
+       dead button: image -> text share -> copy.
+       PRINT (Pho Dec 9 10:58: "Print ခလုတ်လဲ စက်နဲ့တကယ်တွဲထုတ်ရအောင်
+       ပြင်ထည့်ပါ။ အခွံကြီးပဲမထည့်ထားနဲ့နော်") builds the print-only
+       receipt into #flPrintArea and calls window.print(), which opens
+       the Android system print dialog — the same path Agent Offline's
+       Print uses to reach the small thermal printer (Pho confirmed
+       that path printed). No shell button, no preview-only. */
+    function flCopyText(text, doneMsg){
+      /* Copy helper with the same textarea fallback as copyOverflow. */
+      var msg = doneMsg || 'ကော်ပီကူးပြီး ✓';
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(function(){ toast(msg); }, function(){ flCopyFallback(); });
+      } else flCopyFallback();
+      function flCopyFallback(){
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); toast(msg); } catch (e) { toast('ကော်ပီ မရပါ'); }
+        document.body.removeChild(ta);
+      }
+    }
+    function voucherText(v){
+      if (!v) return '';
+      var lines = ['No. ' + v.no + ' · ' + v.person, 'အချိန် ' + v.time + ' · အကွက် ' + v.legs.length];
+      v.legs.forEach(function(l){ lines.push(legBoardLine(l)); });
+      lines.push('Total ' + fmt(voucherTotal(v)) + ' ကျပ်');
+      var res = voucherResult(v);
+      if (res !== null) lines.push((res >= 0 ? 'အနိုင်ရငွေ ' : 'အရှုံး ') + fmt(Math.abs(res)) + ' ကျပ်');
+      return lines.join('\n');
+    }
+    function sheetVoucher(){
+      if (voucherSheetIdx < 0) return null;
+      return vouchers[voucherSheetIdx] || null;
+    }
+    function copyVoucherSheet(){
+      var v = sheetVoucher(); if (!v){ toast('ဘောက်ချာ မရှိသေးပါ'); return; }
+      flCopyText(voucherText(v));
+    }
+    /* One leg as receipt text (price + team, no amount — the amount is
+       the receipt's right column). Same team/price text as legBoardLine. */
+    function legReceiptText(l){
+      var mt = matchById(l.matchId);
+      if (l.market === 'ou'){
+        var homeEn = mt ? mt.home : (l.teamEn || '');
+        return (l.price || '') + ' ' + teamMm(homeEn) + (l.pick === 'over' ? 'ဂိုးအပေါ်' : 'ဂိုးအောက်');
+      }
+      var pickEn = mt ? (effBodyPick(l, mt) === 'home' ? mt.home : mt.away) : (l.teamEn || '');
+      return (l.price || '') + ' ' + teamMm(pickEn);
+    }
+    function buildFlVoucherReceiptModel(v){
+      if (!v || !v.legs.length) return null;
+      var rows = v.legs.map(function(l){
+        return { num: legReceiptText(l), amt: plainAmt(l.amount) };
+      });
+      var res = voucherResult(v);
+      if (res !== null) rows.push({ num: (res >= 0 ? 'အနိုင်ရငွေ' : 'အရှုံး'), amt: fmt(Math.abs(res)) + ' ကျပ်' });
+      return {
+        title: '🧾 ဘောက်ချာ',
+        sub: 'No. ' + v.no + ' · ' + v.person + ' · ' + v.time,
+        sections: [{ head: '', groups: [{ label: '', rows: rows, total: fmt(voucherTotal(v)) + ' ကျပ်' }] }],
+        total: fmt(voucherTotal(v)) + ' ကျပ်'
+      };
+    }
+    /* Draw a receipt model on a canvas and return a PNG data URL, or
+       null when the canvas is unavailable (old WebView / jsdom) or
+       rendering fails — the caller then falls back to the text share.
+       Narrow receipt-strip proportions: 600px wide, height grows with
+       the lines. (Same renderer as Agent Offline v1.0.15.) */
+    function drawReceiptImage(model){
+      try {
+        if (!model || typeof document === 'undefined') return null;
+        var canvas = document.createElement('canvas');
+        var ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        var W = 600, PAD = 30, LW = W - PAD * 2;
+        var fontTitle = 'bold 36px sans-serif';
+        var fontSub = '26px sans-serif';
+        var fontHead = 'bold 31px sans-serif';
+        var fontLabel = '27px sans-serif';
+        var fontRow = '30px monospace';
+        var fontTotal = 'bold 33px sans-serif';
+        var left = function(text, y, font){ ctx.font = font; ctx.textAlign = 'left'; ctx.fillText(text, PAD, y); };
+        var right = function(text, y, font){ ctx.font = font; ctx.textAlign = 'right'; ctx.fillText(text, PAD + LW, y); };
+        var center = function(text, y, font){ ctx.font = font; ctx.textAlign = 'center'; ctx.fillText(text, W / 2, y); };
+        var sep = function(y){
+          ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+          if (ctx.setLineDash) ctx.setLineDash([8, 6]);
+          ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(PAD + LW, y); ctx.stroke();
+          if (ctx.setLineDash) ctx.setLineDash([]);
+        };
+        var lines = [];
+        var add = function(h, fn){ lines.push({ h: h, fn: fn }); };
+        var fitFont = function(font, text, maxW){
+          if (!ctx.measureText) return font;
+          var f = font;
+          var m = f.match(/(\d+)px/);
+          var size = m ? parseInt(m[1], 10) : 30;
+          ctx.font = f;
+          while (size > 18 && ctx.measureText(text).width > maxW){
+            size -= 2;
+            f = font.replace(/(\d+)px/, size + 'px');
+            ctx.font = f;
+          }
+          return f;
+        };
+        add(48, function(y){ center(model.title, y + 37, fontTitle); });
+        if (model.sub) add(36, function(y){ center(model.sub, y + 28, fontSub); });
+        add(16, function(y){ sep(y + 8); });
+        model.sections.forEach(function(sec, si){
+          if (si > 0) add(16, function(y){ sep(y + 8); });
+          if (sec.head) add(42, function(y){ left(sec.head, y + 32, fitFont(fontHead, sec.head, LW)); });
+          sec.groups.forEach(function(g){
+            if (g.label) add(36, function(y){ left(g.label, y + 28, fontLabel); });
+            g.rows.forEach(function(r){ add(38, function(y){ left(r.num, y + 30, fontRow); right(r.amt, y + 30, fontRow); }); });
+            if (g.total) add(46, function(y){ sep(y + 6); left('Total', y + 36, fontTotal); right(g.total, y + 36, fontTotal); });
+          });
+        });
+        if (model.total){
+          add(18, function(y){ sep(y + 9); });
+          add(48, function(y){ left('စုစုပေါင်း', y + 37, fontTotal); right(model.total, y + 37, fontTotal); });
+        }
+        var H = PAD * 2 + lines.reduce(function(s, l){ return s + l.h; }, 0);
+        canvas.width = W; canvas.height = H;
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeRect(6, 6, W - 12, H - 12);
+        ctx.fillStyle = '#000';
+        var y = PAD;
+        lines.forEach(function(l){ l.fn(y); y += l.h; });
+        var url = canvas.toDataURL('image/png');
+        return (typeof url === 'string' && url.indexOf('data:image/png') === 0 && url.length > 100) ? url : null;
+      } catch (e) { return null; }
+    }
+    function dataUrlToBlob(dataUrl){
+      var comma = dataUrl.indexOf(',');
+      var b64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Blob([bytes], { type: 'image/png' });
+    }
+    /* v1.0.14 order (Agent Offline): (a) APK bridge DeviceBridge.shareText
+       (native Android share sheet) FIRST — navigator.share does NOT exist
+       in a bare file:// WebView, so the APK always took the copy fallback
+       before; (b) Web Share (Chrome/https); (c) copy fallback. */
+    async function shareTextBest(text, title){
+      if (typeof window !== 'undefined' && window.DeviceBridge && typeof window.DeviceBridge.shareText === 'function'){
+        try { window.DeviceBridge.shareText(text); return 'bridge'; } catch (e) { /* fall through to Web Share */ }
+      }
+      if (navigator.share){
+        try { await navigator.share({ title: title, text: text }); return 'web'; } catch (e) { return 'cancelled'; }
+      }
+      flCopyText(text, 'ကူးပြီးပြီ (share မရလို့)');
+      return 'copy';
+    }
+    /* Share a receipt PNG: (a) APK bridge DeviceBridge.shareImage (native
+       share sheet, returns false when the native share fails) -> (b) Web
+       Share with files (Chrome/Android) -> (c) the v1.0.14 text share
+       (shareTextBest). A cancelled Web Share sheet returns 'cancelled'
+       without falling through to text — the user chose not to share. */
+    async function shareImageBest(dataUrl, fileName, text, title){
+      if (typeof window !== 'undefined' && window.DeviceBridge && typeof window.DeviceBridge.shareImage === 'function'){
+        try { if (window.DeviceBridge.shareImage(dataUrl, fileName)) return 'bridge-image'; } catch (e) { /* fall through */ }
+      }
+      try {
+        if (navigator.share && navigator.canShare){
+          var FileCtor = (typeof File !== 'undefined') ? File : (typeof window !== 'undefined' ? window.File : undefined);
+          if (FileCtor){
+            var file = new FileCtor([dataUrlToBlob(dataUrl)], fileName, { type: 'image/png' });
+            if (navigator.canShare({ files: [file] })){
+              try { await navigator.share({ files: [file], title: title }); return 'web-image'; }
+              catch (e) { return 'cancelled'; }
+            }
+          }
+        }
+      } catch (e) { /* File construction failed — fall through to text share */ }
+      return await shareTextBest(text, title);
+    }
+    async function shareVoucherSheet(){
+      var v = sheetVoucher(); if (!v){ toast('ဘောက်ချာ မရှိသေးပါ'); return; }
+      var text = voucherText(v);
+      var model = buildFlVoucherReceiptModel(v);
+      var dataUrl = model ? drawReceiptImage(model) : null;
+      if (dataUrl){ await shareImageBest(dataUrl, 'voucher.png', text, '🧾 ဘောက်ချာ'); return; }
+      await shareTextBest(text, '🧾 ဘောက်ချာ');
+    }
+    /* PRINT — builds the print-only receipt into #flPrintArea and calls
+       window.print(), which opens the Android system print dialog (the
+       small thermal printer is picked there). Same call Agent Offline's
+       Print uses — Pho confirmed that path printed. No shell: the
+       receipt HTML is built first, then window.print() runs. */
+    function printVoucher(){
+      var v = sheetVoucher(); if (!v){ toast('ဘောက်ချာ မရှိသေးပါ'); return; }
+      var area = document.getElementById('flPrintArea');
+      var rows = v.legs.map(function(l){
+        return '<tr><td>' + esc(legReceiptText(l)) + '</td><td>' + esc(plainAmt(l.amount)) + '</td></tr>';
+      }).join('');
+      var res = voucherResult(v);
+      var resHtml = res === null ? '' :
+        '<div class="fl-pr-row"><span>' + (res >= 0 ? 'အနိုင်ရငွေ' : 'အရှုံး') + '</span><span>' + esc(fmt(Math.abs(res))) + ' ကျပ်</span></div>';
+      area.innerHTML =
+        '<div class="fl-print-receipt">' +
+          '<div class="fl-pr-title">🧾 ဘောက်ချာ</div>' +
+          '<div class="fl-pr-sub">No. ' + esc(String(v.no)) + ' · ' + esc(v.person) + ' · ' + esc(v.time) + '</div>' +
+          '<div class="fl-pr-line"></div>' +
+          '<table class="fl-pr-table"><thead><tr><th>အကွက်</th><th>ပမာဏ</th></tr></thead><tbody>' + rows + '</tbody>' +
+          '<tfoot><tr><td>Total</td><td>' + esc(fmt(voucherTotal(v))) + ' ကျပ်</td></tr></tfoot></table>' +
+          resHtml +
+          '<div class="fl-pr-line"></div>' +
+          '<div class="fl-pr-total"><span>စုစုပေါင်း</span><span>' + esc(fmt(voucherTotal(v))) + ' ကျပ်</span></div>' +
+        '</div>';
+      window.print();
+    }
+    window.buildFlVoucherReceiptModel = buildFlVoucherReceiptModel; // harness + console
+    window.drawReceiptImage = drawReceiptImage; // harness + console
+    window.shareTextBest = shareTextBest; // harness + console
+    window.shareImageBest = shareImageBest; // harness + console
+    window.printVoucher = printVoucher; // harness + console
+    window.voucherText = voucherText; // harness + console
+    window.flCopyText = flCopyText; // harness + console
+    document.getElementById('voucherCopy').addEventListener('click', copyVoucherSheet);
+    document.getElementById('voucherShare').addEventListener('click', shareVoucherSheet);
+    document.getElementById('voucherPrint').addEventListener('click', printVoucher);
     /* v2.31 — person-day sheet + breakdown sheet wiring */
     document.getElementById('pdClose').addEventListener('click', closePersonDaySheet);
     document.getElementById('bdClose').addEventListener('click', closeBreakdownSheet);
@@ -6063,6 +6339,8 @@
       ['လူ ကတ်ကို ကြာကြာ ဖိနှိပ်ရင် ပြင် / ဖျက် လုပ်နိုင်တယ်','Long-press a person card to edit or delete'],
       ['ဘောက်ချာ ကတ်ကို ကြာကြာ ဖိနှိပ်ရင် ပြင် / ဖျက် လုပ်နိုင်တယ်','Long-press a voucher card to edit / delete it'],
       ['ဒီ ဘောက်ချာ ဖျက်မည်','Delete this voucher'],
+      ['မျှဝေမည်','Share'],
+      ['ပုံနှိပ်မည်','Print'],
       ['ဘောက်ချာ ပြင်/ဖျက်','Edit / Delete Voucher'],
       ['ပြင်ရန် ဘုတ်မှာ တင်ပြီး','Loaded on the board to edit'],
       ['ဘောက်ချာ ဖျက်ပြီး','Voucher deleted'],
@@ -6508,5 +6786,6 @@
     </script>
   <div id="gate" class="gate" style="display:none"></div>
 <script src="gate.js"></script>
+    <div id="flPrintArea" aria-hidden="true"></div>
   </body>
 </html>
