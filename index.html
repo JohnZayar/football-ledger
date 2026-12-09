@@ -696,8 +696,16 @@
       .sheet-actions .done{ background:var(--green); color:#fff; }
       /* v2.64 — voucher sheet Copy/Share/Print row (Pho Dec 9 10:55,
          same trio as 2D Agent Offline v1.0.14-v1.0.17). */
-      .v-share-row{ display:flex; gap:8px; margin:0 0 10px; }
-      .v-share-row button{ flex:1; border:none; border-radius:11px; min-height:2.9rem; font-size:16px; font-weight:800; background:var(--navy); color:#fff; }
+      /* v2.65 — voucher sheet buttons are SMALL ICON-ONLY (Pho Dec 9
+         11:46-11:47: the v2.64 text buttons were too big; icons only, no
+         text. Share = classic share ARROW (arrow up out of a box), NOT
+         the three-dots-nodes variant; Copy = overlapping pages; Print =
+         printer. Burmese labels live in aria-label + title. The old
+         "ကော်ပီကူးမည်" wrapped to two lines — with no text there is
+         nothing to wrap; all three are the same fixed size, one row. */
+      .v-share-row{ display:flex; gap:12px; justify-content:center; margin:0 0 10px; }
+      .v-share-row button{ flex:0 0 52px; width:52px; height:42px; min-height:0; padding:0; border:none; border-radius:11px; background:var(--navy); color:#fff; display:inline-flex; align-items:center; justify-content:center; }
+      .v-share-row button svg{ width:22px; height:22px; display:block; }
       .v-share-row button:active{ background:var(--navy2); }
       /* v2.64 — PRINT (Pho Dec 9 10:58: the Print button must REALLY
          print to the actual printer — no shell button): the receipt is
@@ -1138,7 +1146,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.64 · versionCode 75</div>
+        <div class="set-version">v2.65 · versionCode 76</div>
       </section>
     </main>
 
@@ -1365,9 +1373,9 @@
         <div class="sheet-sub" id="vSheetSub"></div>
         <div id="vSheetLegs"></div>
         <div class="v-share-row">
-          <button type="button" id="voucherCopy">ကော်ပီကူးမည်</button>
-          <button type="button" id="voucherShare">မျှဝေမည်</button>
-          <button type="button" id="voucherPrint">ပုံနှိပ်မည်</button>
+          <button type="button" id="voucherCopy" aria-label="ကော်ပီကူးမည်" title="ကော်ပီကူးမည်"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+          <button type="button" id="voucherShare" aria-label="မျှဝေမည်" title="မျှဝေမည်"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></button>
+          <button type="button" id="voucherPrint" aria-label="ပုံနှိပ်မည်" title="ပုံနှိပ်မည်"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></button>
         </div>
         <button class="fx-del-btn" id="voucherDelete">ဒီ ဘောက်ချာ ဖျက်မည်</button>
         <div class="sheet-actions">
