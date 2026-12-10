@@ -1146,7 +1146,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.65 · versionCode 76</div>
+        <div class="set-version">v2.66 · versionCode 77</div>
       </section>
     </main>
 
@@ -2876,16 +2876,19 @@
        v2.47's fetch lets one update reach all phones, but adding a name
        still went through Muse. Now Pho's own phone can push a name he
        adds: when the share toggle (Settings, default OFF) is ON and Pho
-       saves a NEW team via the add-team sheet, the app POSTs it to the
+       saves a team via the add-team sheet, the app POSTs it to the
        Worker (fl.23ledger.com/api/add-team), which commits it to the
        repo's team-data.json; every phone picks it up on its next fetch.
-       Only ADD uploads (never edit/delete/boot); one attempt per save,
-       no retry loop; the name always stays local even when the upload
-       fails (the save already toasted). The Worker dedupes by English
-       name, so re-uploading the same team is harmless. */
+       v2.66 (Pho Dec 10 22:44): ADD and EDIT both upload — Pho's Dec 10
+       edits never reached the shared list because only ADD uploaded.
+       The stored aliases go too (4th arg), so a variant spelling like
+       "NewCasel" reaches every phone. One attempt per save, no retry
+       loop; the name always stays local even when the upload fails (the
+       save already toasted). The Worker dedupes by English name, so
+       re-uploading the same team is harmless. */
     var SHARE_TEAMS_URL = 'https://fl.23ledger.com/api/add-team';
     var SHARE_TEAMS_TIMEOUT_MS = 8000;
-    function uploadSharedTeam(en, mm, code){
+    function uploadSharedTeam(en, mm, code, aliases){
       if (!shareTeamNames) return Promise.resolve(false);
       if (typeof fetch !== 'function'){ toast('မျှဝေ၍ မရ · ဒီဖုန်းမှာပဲ သိမ်းပြီး'); return Promise.resolve(false); }
       var ctrl = null, timer = null;
@@ -2895,7 +2898,7 @@
           timer = setTimeout(function(){ try { ctrl.abort(); } catch (e) {} }, SHARE_TEAMS_TIMEOUT_MS);
         } catch (e) { ctrl = null; }
       }
-      var opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ english: en, mm: mm || '', code: code || '' }) };
+      var opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ english: en, mm: mm || '', code: code || '', aliases: Array.isArray(aliases) ? aliases : [] }) };
       if (ctrl) opts.signal = ctrl.signal;
       return fetch(SHARE_TEAMS_URL, opts).then(function(res){
         if (!res || !res.ok) throw new Error('http ' + (res && res.status));
@@ -6620,11 +6623,18 @@
       teamSheetEditEn = null;
       refreshAllAfterTeamName();
       toast(wasEdit ? 'အသင်း ပြင်ပြီး' : 'အသင်း ထည့်ပြီး');
-      /* v2.48 — ADD only + share ON: push the new name to the shared
-         online list (uploadSharedTeam checks the toggle; edit never
-         uploads). The save is already done and toasted above, so a
-         failed upload only changes the toast, never the local name. */
-      if (!wasEdit) uploadSharedTeam(resolveTeamName(en) || en, mm, code);
+      /* v2.66 — ADD and EDIT both upload when share is ON (uploadSharedTeam
+         checks the toggle): Pho's Dec 10 edits never reached the shared
+         list because only ADD uploaded. The stored aliases go too, so a
+         variant spelling like "NewCasel" reaches every phone. The save
+         is already done and toasted above, so a failed upload only
+         changes the toast, never the local name. */
+      (function(){
+        var canon = resolveTeamName(en) || en;
+        var rec = userTeamNames[canon];
+        var aliases = (rec && Array.isArray(rec.aliases)) ? rec.aliases.slice() : [];
+        uploadSharedTeam(canon, mm, code, aliases);
+      })();
     });
     document.getElementById('teamNamesAdd').addEventListener('click', function(){ openTeamNameSheet(''); });
     document.getElementById('remoteTeamsRefresh').addEventListener('click', function(){ fetchRemoteTeams(true); }); /* v2.47 — manual team-list refresh */
