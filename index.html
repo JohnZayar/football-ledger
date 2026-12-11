@@ -620,6 +620,49 @@
         margin-top:12px; background:var(--navy); color:#fff; border:none; border-radius:11px;
         min-height:2.9rem; padding:9px 22px; font-size:16px; font-weight:800; width:100%;
       }
+      /* custom person picker (v2.68, Pho Dec 11: အကန်အရောင်နဲ့ပြပါ) —
+         native select popup ignores per-option colours on his phone, so
+         the picker is a button + panel; akan names are orange. */
+      .pp-wrap{ position:relative; display:inline-block; }
+      .pp-btn{
+        background:#0d141d; color:#fff; border:1.5px solid var(--board-line,#33506e);
+        border-radius:10px; font-size:19px; font-weight:700; padding:6px 10px; min-height:2.75rem;
+        display:inline-flex; align-items:center; gap:8px; cursor:pointer;
+      }
+      .pp-btn .pp-name.akan{ color:#fb923c; }
+      .pp-btn .pp-chev{ color:#9fb4c8; font-size:14px; }
+      .pp-panel{
+        position:absolute; top:calc(100% + 6px); left:0; z-index:60; min-width:230px; max-width:86vw;
+        max-height:55vh; overflow-y:auto; background:#13202f; border:1.5px solid #33506e;
+        border-radius:12px; box-shadow:0 12px 32px rgba(0,0,0,.5); padding:6px;
+      }
+      .pp-panel[hidden]{ display:none; }
+      .pp-opt{
+        display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%;
+        background:none; border:none; color:#fff; font-size:18px; font-weight:700;
+        padding:11px 12px; border-radius:9px; cursor:pointer; text-align:left;
+      }
+      .pp-opt:active{ background:#1d3247; }
+      .pp-opt .pp-opt-name.akan{ color:#fb923c; }
+      .pp-opt .pp-check{ color:#4ade80; font-weight:800; }
+      /* overflow share + deduct (v2.68) */
+      .overflow-akan-row{ display:flex; gap:8px; align-items:center; margin-top:12px; }
+      .overflow-akan-row .pp-btn{ font-size:16px; min-height:2.9rem; }
+      .share-btn{
+        flex:1; background:#1d6f42; color:#fff; border:none; border-radius:11px;
+        min-height:2.9rem; padding:9px 22px; font-size:16px; font-weight:800; cursor:pointer;
+      }
+      .overflow-confirm{
+        margin-top:12px; background:#3a2f10; border:1.5px solid #d4af37; border-radius:11px;
+        padding:11px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+        font-size:15.5px; font-weight:700; color:#ffe9a8;
+      }
+      .overflow-confirm[hidden]{ display:none; }
+      .overflow-confirm button{
+        border:none; border-radius:9px; padding:9px 16px; font-size:15px; font-weight:800; cursor:pointer;
+      }
+      #overflowDeductYes{ background:#d4af37; color:#1a1405; }
+      #overflowDeductNo{ background:#22303f; color:#cfe6ff; }
 
       /* ---------- summaries ---------- */
       .sum-card{ background:var(--card); border:1.5px solid var(--line); border-radius:12px; overflow:hidden; }
@@ -1019,6 +1062,15 @@
         <h2 class="page-title">အကျွံစာရင်း</h2>
         <div class="overflow-card">
           <div class="overflow-lines" id="overflowLines"></div>
+          <div class="overflow-akan-row">
+            <select class="board-person" id="overflowAkan" aria-label="အကန်ဒိုင် ရွေးရန်"></select>
+            <button class="share-btn" id="shareOverflow">Share</button>
+          </div>
+          <div class="overflow-confirm" id="overflowConfirm" hidden>
+            <span>ပို့ပြီးပြီလား — အကန်ထဲ နှုတ်မလား?</span>
+            <button id="overflowDeductYes">✅ နှုတ်မယ်</button>
+            <button id="overflowDeductNo">✕ မနှုတ်ဘူး</button>
+          </div>
           <button class="copy-btn" id="copyOverflow">ကော်ပီကူးမည်</button>
         </div>
       </section>
@@ -1146,7 +1198,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.67 · versionCode 78</div>
+        <div class="set-version">v2.68 · versionCode 79</div>
       </section>
     </main>
 
@@ -3875,6 +3927,80 @@
     boardInvertBtn.addEventListener('click', function(){ setBoardInvertInput(!boardInvertInput); });
     syncBoardInvertBtn();
 
+    /* ================= custom person picker (v2.68, Pho Dec 11) =================
+       အကန်အရောင်နဲ့ပြပါ — native select popup ignores per-option colours
+       on his phone, so person selects become button + panel; akan names
+       orange (#fb923c) + (အကန်) suffix, closed field orange too. The
+       hidden select stays the value holder; picking fires its change
+       event so existing listeners run unchanged. */
+    var personPickers = [];
+    function personIsAkan(name){
+      for (var i=0;i<people.length;i++) if (people[i].name === name) return people[i].type === 'အကန်ဒိုင်';
+      return false;
+    }
+    function makePersonPicker(sel){
+      if (!sel || sel.dataset.ppDone) return;
+      sel.dataset.ppDone = '1';
+      var wrap = document.createElement('span');
+      wrap.className = 'pp-wrap';
+      sel.parentNode.insertBefore(wrap, sel);
+      wrap.appendChild(sel);
+      sel.style.display = 'none';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pp-btn';
+      btn.setAttribute('aria-label', sel.getAttribute('aria-label') || 'လူ ရွေးရန်');
+      var panel = document.createElement('div');
+      panel.className = 'pp-panel';
+      panel.hidden = true;
+      wrap.appendChild(btn);
+      wrap.appendChild(panel);
+      var pp = { sel: sel, btn: btn, panel: panel };
+      personPickers.push(pp);
+      btn.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        var willOpen = panel.hidden;
+        personPickers.forEach(function(o){ o.panel.hidden = true; });
+        if (willOpen){ buildPickerPanel(pp); panel.hidden = false; }
+      });
+      panel.addEventListener('click', function(ev){ ev.stopPropagation(); });
+      syncPickerBtn(pp);
+    }
+    function buildPickerPanel(pp){
+      var cur = pp.sel.value;
+      var html = '';
+      for (var i=0;i<pp.sel.options.length;i++){
+        var o = pp.sel.options[i];
+        var akan = personIsAkan(o.value);
+        html += '<button type="button" class="pp-opt" data-val="' + esc(o.value) + '">' +
+          '<span class="pp-opt-name' + (akan ? ' akan' : '') + '">' + esc(o.textContent) + (akan ? ' (အကန်)' : '') + '</span>' +
+          (o.value === cur ? '<span class="pp-check">✓</span>' : '') + '</button>';
+      }
+      pp.panel.innerHTML = html;
+      var opts = pp.panel.querySelectorAll('.pp-opt');
+      opts.forEach(function(b){
+        b.addEventListener('click', function(){
+          pp.panel.hidden = true;
+          pp.sel.value = b.getAttribute('data-val');
+          syncPickerBtn(pp);
+          pp.sel.dispatchEvent(new Event('change', { bubbles: true }));
+          syncPickerBtn(pp); /* change handler may reset the value (+ လူသစ်) */
+        });
+      });
+    }
+    function syncPickerBtn(pp){
+      var sel = pp.sel;
+      var label = '';
+      for (var i=0;i<sel.options.length;i++) if (sel.options[i].value === sel.value) label = sel.options[i].textContent;
+      if (!label) label = sel.value || '—';
+      var akan = personIsAkan(sel.value);
+      pp.btn.innerHTML = '<span class="pp-name' + (akan ? ' akan' : '') + '">' + esc(label) + '</span><span class="pp-chev">▾</span>';
+    }
+    function syncPersonPickers(){ personPickers.forEach(syncPickerBtn); }
+    document.addEventListener('click', function(){
+      personPickers.forEach(function(o){ o.panel.hidden = true; });
+    });
+
     function fillPersonSelects(){
       var prevBoard = boardPerson.value;
       var sp = sortedPeople(people); /* v2.50 — pickers in ABCD order too */
@@ -3886,7 +4012,19 @@
       var all = '<option value="">အားလုံး</option>' + opts;
       document.getElementById('ledgerPerson').innerHTML = all;
       document.getElementById('voucherPerson').innerHTML = all;
+      fillOverflowAkan();
       syncBoardPersonType();
+      syncPersonPickers();
+    }
+    /* အကျွံ Share အကန် ရွေးရန် — hedge people only (v2.68) */
+    function fillOverflowAkan(){
+      var sel = document.getElementById('overflowAkan');
+      if (!sel) return;
+      var prev = sel.value;
+      var hedges = sortedPeople(people.filter(function(p){ return p.type === 'အကန်ဒိုင်'; }));
+      sel.innerHTML = hedges.map(function(p){ return '<option value="' + esc(p.name) + '">' + esc(p.name) + '</option>'; }).join('');
+      var hasPrev = hedges.some(function(p){ return p.name === prev; });
+      sel.value = hasPrev ? prev : (hedges.length ? hedges[0].name : '');
     }
     function syncBoardPersonType(){
       var p = null;
@@ -5200,6 +5338,45 @@
         try { document.execCommand('copy'); done(); } catch (e) { toast('ကော်ပီ မရပါ'); }
         document.body.removeChild(ta);
       }
+    });
+    /* အကျွံ Share + အကန်နှုတ် (v2.68, Pho Dec 11) — pick the hedge bookie,
+       Share the over lines (Viber), then confirm: a hedge voucher with
+       those exact legs/amounts is entered under the bookie, so the nets
+       (which already include hedge legs) drop the over away. Cancelled
+       share stages nothing; ✕ writes nothing. */
+    var overflowStagedBookie = '';
+    document.getElementById('shareOverflow').addEventListener('click', async function(){
+      var legs = overLimitLegs();
+      if (!legs.length){ toast('အကျွံ မရှိပါ'); return; }
+      var bookie = document.getElementById('overflowAkan').value;
+      if (!bookie){ toast('အကန်ဒိုင် မရှိသေးပါ'); return; }
+      var text = bookie + '\n' + fmtDate(currentDate) + '\n' + legs.map(legBoardLine).join('\n');
+      var res = await shareTextBest(text, 'အကျွံ');
+      if (res === 'cancelled') return;
+      overflowStagedBookie = bookie;
+      document.getElementById('overflowConfirm').hidden = false;
+    });
+    document.getElementById('overflowDeductNo').addEventListener('click', function(){
+      overflowStagedBookie = '';
+      document.getElementById('overflowConfirm').hidden = true;
+    });
+    document.getElementById('overflowDeductYes').addEventListener('click', function(){
+      document.getElementById('overflowConfirm').hidden = true;
+      var bookie = overflowStagedBookie;
+      overflowStagedBookie = '';
+      if (!bookie) return;
+      var legs = overLimitLegs(); /* fresh — never deduct a stale list */
+      if (!legs.length){ toast('အကျွံ မရှိပါ'); renderOverflow(); return; }
+      var hedgeLegs = legs.map(function(l){
+        var c = {};
+        for (var k in l) c[k] = l[k];
+        c.updates = [];
+        return c;
+      });
+      vouchers.push({ no: nextVoucherNoFor(bookie), person: bookie, time: nowTime(), date: currentDate, legs: hedgeLegs });
+      persist();
+      renderOverflow(); renderLedger(); renderVouchers(); renderPeople(); updateBadge();
+      toast('နှုတ်ပြီး ✓ · ' + bookie);
     });
 
     /* ================= summaries ================= */
@@ -6793,6 +6970,10 @@
     /* ================= init ================= */
     persist(); /* first open: seed storage with the sample data; later opens: re-save what restore() loaded */
     fillPersonSelects();
+    makePersonPicker(document.getElementById('boardPerson'));
+    makePersonPicker(document.getElementById('ledgerPerson'));
+    makePersonPicker(document.getElementById('voucherPerson'));
+    makePersonPicker(document.getElementById('overflowAkan'));
     syncDateUI();
     renderBoard();
     renderLimite();
