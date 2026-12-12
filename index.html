@@ -166,6 +166,14 @@
         white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .fx-teams .vs{ color:var(--muted); font-weight:600; font-size:10.5px; }
       .fx-sub{ display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-top:3px; }
+      /* v2.70 — flat time-sorted fixtures: league name chip per row
+         (tap = close that league, same toggle as the old header) */
+      .fx-league{ font-size:10.5px; font-weight:700; color:var(--gold); background:none; border:1px solid var(--line); border-radius:20px; padding:1px 8px; cursor:pointer; font-family:inherit; }
+      .fx-closed-bar{ display:flex; align-items:center; gap:8px; padding:7px 9px; margin-top:8px; background:#46586e; border-radius:10px; color:#fff; font-size:12px; font-weight:700; }
+      .fx-closed-bar .lg-en{ color:var(--gold); font-size:11.5px; letter-spacing:1px; font-weight:800; }
+      .fx-closed-bar .lg-count{ color:rgba(255,255,255,.75); font-weight:700; }
+      .fx-time-list{ background:var(--card); border:1.5px solid var(--line); border-radius:10px; overflow:hidden; }
+      .fx-closed-bar .lg-toggle{ margin-left:auto; }
       .score-chip{
         background:var(--chip); border:1.5px solid var(--line); color:var(--ink);
         border-radius:7px; font-weight:800; font-size:11.5px; padding:1px 8px; min-height:1.55rem;
@@ -1198,7 +1206,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.69 · versionCode 80</div>
+        <div class="set-version">v2.70 · versionCode 81</div>
       </section>
     </main>
 
@@ -4177,6 +4185,25 @@
        12:00 မတိုင်ခင် ပွဲချိန် (00:00–11:59) က နောက်နေ့ ကန်တာ; 12:00–23:59
        က ဒီနေ့ ကန်တာ။ "HH:MM" ကို ဖုန်းအချိန် (Yangon) နဲ့ နှိုင်း;
        ဖတ်မရတဲ့ အချိန်ဆို fail-open: ဘယ်တော့မှ မဖျောက်) */
+    /* v2.70 — kickoff display 12-hour (Pho Dec 12: 20 နာရီ → 8 နာရီ,
+       21 → 9). Display ONLY: stored mt.time stays 24h "HH:MM", the
+       edit input (type=time) keeps the stored value, voucher times
+       (already AM/PM) untouched. 0 → 12, 12 → 12, no AM/PM suffix. */
+    function fmtKickTime(t){
+      var m = String(t || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return String(t || '');
+      var h = parseInt(m[1], 10) % 12;
+      return (h === 0 ? 12 : h) + ':' + m[2];
+    }
+    /* v2.70 — kickoff sort key inside the football day (12:00 →
+       next-day 10:00, same rule as fixtureStarted): 12:00–23:59
+       first ascending, then 00:00–11:59. Unparseable → last. */
+    function kickMinOf(t){
+      var m = String(t || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return 9999;
+      var h = parseInt(m[1], 10), mn = parseInt(m[2], 10);
+      return (h < 12 ? (h + 24) * 60 + mn : h * 60 + mn);
+    }
     function fixtureStarted(mt){
       var m = String(mt.time || '').trim().match(/^(\d{1,2}):(\d{2})$/);
       if (!m) return false;
@@ -4291,7 +4318,7 @@
         var netStrip = (netBodyTxt || netOuTxt) ? '<div class="m-net"><span>' + netBodyTxt + '</span><span>' + netOuTxt + '</span></div>' : '';
         html +=
         '<div class="match" data-mid="' + mt.id + '">' +
-          '<div class="m-head"><span class="mh-time">' + esc(mt.time) + '</span>' +
+          '<div class="m-head"><span class="mh-time">' + esc(fmtKickTime(mt.time)) + '</span>' +
             '<button type="button" class="mh-score" data-score="' + mt.id + '" aria-label="ဂိုးရလဒ် ထည့်ရန်">' + mt.scoreH + ' - ' + mt.scoreA + (mt.ft ? '<span class="ft-badge">FT</span>' : '') + '</button></div>' +
           '<span class="c-ou g-ouT">' + ouTop +
             '<span class="m-amtline"><span class="ou-arr">↑</span><span class="m-amt' + (redOver ? ' over' : '') + (ouOver === 0 ? ' zero' : '') + '">' + fmt(ouOver) + '</span></span>' +
@@ -4347,7 +4374,7 @@
       var mt = matchById(mid); if (!mt) return;
       priceCtx = { mid: mid, kind: kind, value: kind === 'ou' ? mt.ou : mt.bodyPrice, orig: kind === 'ou' ? mt.ou : mt.bodyPrice };
       document.getElementById('priceSheetTitle').textContent = kind === 'ou' ? 'ဂိုးပေါင်း စျေး (O/U)' : 'ဘောဒီ စျေး';
-      document.getElementById('priceSheetSub').textContent = teamShort(mt.home) + ' vs ' + teamShort(mt.away) + ' · ' + mt.time;
+      document.getElementById('priceSheetSub').textContent = teamShort(mt.home) + ' vs ' + teamShort(mt.away) + ' · ' + fmtKickTime(mt.time);
       fxSegEd.set(priceCtx.value);
       priceOverlay.classList.add('open');
     }
@@ -4380,7 +4407,7 @@
     function openScoreSheet(mid){
       var mt = matchById(mid); if (!mt) return;
       scoreCtx = { mid: mid, h: mt.scoreH, a: mt.scoreA, ft: mt.ft };
-      document.getElementById('scoreSheetSub').textContent = mt.time + ' · ' + mt.leagueMm;
+      document.getElementById('scoreSheetSub').textContent = fmtKickTime(mt.time) + ' · ' + mt.leagueMm;
       document.getElementById('scoreHomeName').textContent = canonTeam(mt.home);
       document.getElementById('scoreAName').textContent = canonTeam(mt.away);
       syncScoreSheet();
@@ -5978,7 +6005,7 @@
       msMid = mid;
       var abbrH = matchTeamAbbr(mt.home), abbrA = matchTeamAbbr(mt.away);
       document.getElementById('msTitle').innerHTML = esc(abbrH) + ' ' + mt.scoreH + '-' + mt.scoreA + ' ' + esc(abbrA) + (mt.ft ? ' <span class="ft-badge">FT</span>' : '');
-      document.getElementById('msSub').textContent = dateLabel(mt.date) + ' · ' + mt.time;
+      document.getElementById('msSub').textContent = dateLabel(mt.date) + ' · ' + fmtKickTime(mt.time);
       var groups = matchSheetLegs(mid);
       var persons = groups.map(function(g){ return g.person; });
       if (matchSheetPersonFilter !== 'All' && persons.indexOf(matchSheetPersonFilter) === -1) matchSheetPersonFilter = 'All';
@@ -6099,35 +6126,39 @@
       return list.filter(function(mt){ return !isAutoFixture(mt); });
     }
     function groupedMatches(list, renderRow){
-      var html = '';
-      /* v2.59 — count first, so the header shows the league's fixture
-         count even when the league is closed (its rows are skipped). */
-      var counts = {};
-      list.forEach(function(mt){ counts[mt.leagueEn] = (counts[mt.leagueEn] || 0) + 1; });
-      /* v2.61 — group by league KEY, not by consecutive runs (Pho Dec 8
-         20:39: the same league showed TWO headers on the ပွဲစဉ် page —
-         ITALY 5 ပွဲ twice, GCC CHAMPIONS LEAGUE 3 ပွဲ twice.
-         dayMatches() returns fixtures in insertion order and auto-load
-         appends in feed order, so one league's fixtures can be split
-         across the day and the old consecutive-run grouping emitted a
-         fresh header at every split. One header per league, first-seen
-         league order kept, rows keep their original order inside the
-         league. */
-      var order = [], byLeague = {};
+      /* v2.70 — fixtures sorted by KICKOFF TIME, not by league (Pho
+         Dec 12: "အော်တိုပွဲစဥ်တွေကို လိဒ်အလိုက်မဟုတ်ပဲ
+         နာရီအလိုက်စီပေးပါ"). Flat list in football-day order
+         (kickMinOf: 12:00 → 23:59 → 00:00 → 11:59); ties by league
+         then home team. The league name rides on each row as a chip
+         (renderRow) — tapping it closes that league (the old header
+         ပိတ် toggle, same data-lgtoggle handler). A closed league's
+         rows stay hidden (display-only, store untouched — Board /
+         vouchers / settlement still see them, v2.59 rule) and it
+         shows as a closed bar at the bottom with its count + ဖွင့်,
+         so it can always be reopened. Ledger page grouping is
+         separate (renderLedger) and unchanged. */
+      var counts = {}, firstOf = {}, closedOrder = [];
       list.forEach(function(mt){
-        if (!byLeague[mt.leagueEn]){ byLeague[mt.leagueEn] = []; order.push(mt.leagueEn); }
-        byLeague[mt.leagueEn].push(mt);
+        counts[mt.leagueEn] = (counts[mt.leagueEn] || 0) + 1;
+        if (!firstOf[mt.leagueEn]){ firstOf[mt.leagueEn] = mt; if (isLeagueClosed(mt.leagueEn)) closedOrder.push(mt.leagueEn); }
       });
-      order.forEach(function(en){
-        var first = byLeague[en][0];
-        var closed = isLeagueClosed(en);
-        html += '<div class="league-card' + (closed ? ' lg-closed' : '') + '"><div class="league-head"><span>' + esc(first.leagueMm) + '</span><span class="lg-en">' + esc(en) + '</span><span class="lg-count">' + counts[en] + ' ပွဲ</span><button class="lg-toggle" type="button" data-lgtoggle="' + esc(en) + '" aria-label="လိဂ် ပိတ်/ဖွင့်">' + (closed ? 'ဖွင့်' : 'ပိတ်') + '</button></div>';
-        /* v2.59 — a closed league's rows are NOT rendered (display-only:
-           the fixture stays in matches, so the Board / vouchers /
-           settlement still see it). The header above stays visible, so
-           Pho can always reopen the league. */
-        if (!closed) byLeague[en].forEach(function(mt){ html += renderRow(mt); });
+      var open = list.filter(function(mt){ return !isLeagueClosed(mt.leagueEn); });
+      open.sort(function(a, b){
+        var d = kickMinOf(a.time) - kickMinOf(b.time);
+        if (d) return d;
+        if (a.leagueEn !== b.leagueEn) return a.leagueEn < b.leagueEn ? -1 : 1;
+        return a.home < b.home ? -1 : a.home > b.home ? 1 : 0;
+      });
+      var html = '';
+      if (open.length){
+        html += '<div class="fx-time-list">';
+        open.forEach(function(mt){ html += renderRow(mt); });
         html += '</div>';
+      }
+      closedOrder.forEach(function(en){
+        var first = firstOf[en];
+        html += '<div class="fx-closed-bar"><span>' + esc(first.leagueMm) + '</span><span class="lg-en">' + esc(en) + '</span><span class="lg-count">' + counts[en] + ' ပွဲ</span><button class="lg-toggle" type="button" data-lgtoggle="' + esc(en) + '" aria-label="လိဂ် ပိတ်/ဖွင့်">ဖွင့်</button></div>';
       });
       return html;
     }
@@ -6153,10 +6184,11 @@
         var chip = '<button class="price-chip" data-step="body" data-mid="' + mt.id + '">' + esc(mt.bodyPrice) + '</button>' +
                    (mt.changed ? '<span class="chg-badge">ကြေးပြောင်း</span>' : '');
         return '<div class="fx-block">' +
-          '<div class="fx-row"><span class="fx-time">' + esc(mt.time) + '</span>' +
+          '<div class="fx-row"><span class="fx-time">' + esc(fmtKickTime(mt.time)) + '</span>' +
           '<span class="fx-teams">' + esc(canonTeam(mt.home)) + ' <span class="vs">vs</span> ' + esc(canonTeam(mt.away)) + '</span>' +
           '<button class="fx-edit" data-fxedit="' + mt.id + '">ပြင်</button></div>' +
           '<div class="fx-sub">' +
+          '<button type="button" class="fx-league" data-lgtoggle="' + esc(mt.leagueEn) + '" aria-label="လိဂ် ပိတ်/ဖွင့်">' + esc(mt.leagueMm || mt.leagueEn) + '</button>' +
           '<button class="score-chip" data-score="' + mt.id + '" aria-label="ရလဒ် ပြင်ရန်">' + mt.scoreH + ' - ' + mt.scoreA + '</button>' +
           (mt.ft ? '<span class="ft-badge">FT</span>' : '') +
           '<span class="p-lab">ဘောဒီ</span>' + chip +
