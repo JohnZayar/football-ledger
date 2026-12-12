@@ -1198,7 +1198,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.68 · versionCode 79</div>
+        <div class="set-version">v2.69 · versionCode 80</div>
       </section>
     </main>
 
@@ -2021,7 +2021,8 @@
       return stamped;
     }
     restore();
-    migrateLegPrices(); /* v2.49 — အရင် fixture စျေး လိုက်ပြောင်းခံရတဲ့ ကွက်တွေ ပြန်ယူ (တစ်ခါတည်း) */
+    /* v2.69 — migrateLegPrices() ရပ်လိုက်ပြီ (Pho Dec 12): ဖွင့်တိုင်း အလုပ်လုပ်နေလို့
+       လူကိုယ်တိုင် ပြင်ထားတဲ့ စျေးပါ refresh လုပ်ရင် အဟောင်း ပြန်ဖြစ်နေတယ် */
     migrateDrawPrices(); /* v2.53b — bare-number draw စျေး ("55" → "=-55", တစ်ခါတည်း) */
     /* PIN ရွှေ့ပြောင်း (တစ်ခါပဲ): အရင် version က blob ထဲ သိမ်းခဲ့တဲ့ PIN အဟောင်း ရှိပြီး
        gate key မှာ PIN မရှိသေးရင် အဲ့ဒီ PIN ကိုပဲ gate key ထဲ ရွှေ့တယ်။
