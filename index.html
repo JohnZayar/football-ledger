@@ -1235,7 +1235,7 @@
         <div class="set-card" id="formulaRefCard" style="margin-top:12px">
           <div id="formulaRef"></div>
         </div>
-        <div class="set-version">v2.74 · versionCode 85</div>
+        <div class="set-version">v2.75 · versionCode 86</div>
       </section>
     </main>
 
@@ -2157,7 +2157,7 @@
       'စိန့်':'FC St. Pauli', 'ဖူဟမ်':'Fulham',
       'အင်တာ':'Inter Milan', 'လိဒ်':'Leeds United',
       'လိ':'Leeds United', 'ပါဘူး':'Liverpool',
-      'ရေပြွတ်':'Liverpool', 'မိန့်':'Mainz',
+      'ရေပြွတ်':'Liverpool', 'မိန့်':'Mainz', 'မိန့်':'Mainz', 'Geta':'Getafe', /* v2.75 Pho Dec 13 11:51 */
       'နို့ဘူး':'Manchester City', 'စီးတီး':'Manchester City',
       'ManC':'Manchester City', 'မန်ချက်စတာယူနိုက်တက်':'Manchester United',
       'ငှက်ကြား':'Newcastle United', 'နယူး':'Newcastle United',
@@ -2268,7 +2268,7 @@
     var ALIASES_NORM = {};
     function buildAliasesNorm(){
       Object.keys(ALIASES).forEach(function(k){
-        var nk = k.replace(/[.,\/:=_\-~(){};'"!`´°•@\[\]*#$%^&|\\<>?၊။…–—‘’“”\u200b\u200c\u200d\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+        var nk = k.replace(/[.,\/:=_\-~(){};'"!`´°•·×✕✖@\[\]*#$%^&|\\<>?၊။…–—‘’“”\u200b\u200c\u200d\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
         if (nk && !(nk in ALIASES_NORM)) ALIASES_NORM[nk] = ALIASES[k];
       });
     }
@@ -3306,11 +3306,12 @@
       s = s.replace(/(\d),(\d)/g, '$1$2');
       s = s.replace(/(\d)-(\d)/g, '$1\u0002$2');
       s = s.replace(/(\d)-(?=\s|$)/g, '$1\u0002');
-      s = s.replace(/\b(gold|goal|go|g)\s*([+-])(?=[\s\d]|$)/gi, function(m, w, sign){ return w + (sign === '+' ? '\u0004' : '\u0002'); }); /* v2.74 Pho Dec 13 10:59: G+/G-/Goal+/Goal- and spaced 'g +'/'g -' keep meaning — sign never stripped */
+      s = s.replace(/\b(gold|goal|go|g)\s*([+-])(?![A-Za-z\u1000-\u109F])/gi, function(m, w, sign){ return w + (sign === '+' ? '\u0004' : '\u0002'); }); /* v2.74 Pho Dec 13 10:59: G+/G-/Goal+/Goal- and spaced 'g +'/'g -' keep meaning — sign never stripped */
       s = s.replace(/(\d)=/g, '$1\u0003');
       s = s.replace(/=([+-])/g, function(m, sign){ return '\u0003' + (sign === '+' ? '\u0004' : '\u0005'); });
       s = s.replace(/^(\s*)=(?=\s|$)/, '$1\u0003');
-      s = s.replace(/[.,\/:=_\-~(){};'"!`´°•@\[\]*#$%^&|\\<>?၊။…–—‘’“”\u200b\u200c\u200d\ufeff]/g, ' ');
+      s = s.replace(/\+{2,}/g, ' '); /* v2.75 Pho Dec 13 11:51: '+++' junk runs are separators; single '+' keeps meaning (prices 1+35, g+) */
+      s = s.replace(/[.,\/:=_\-~(){};'"!`´°•·×✕✖@\[\]*#$%^&|\\<>?၊။…–—‘’“”\u200b\u200c\u200d\ufeff]/g, ' ');
       s = s.replace(/\u0001/g, '.').replace(/\u0002/g, '-').replace(/\u0003/g, '=').replace(/\u0004/g, '+').replace(/\u0005/g, '-');
       return s.replace(/\s+/g, ' ').trim();
     }
@@ -3395,6 +3396,21 @@
         function parseLine(raw, prevTeam){
       var s = normBoardLine(toLat(raw));
       if (!s) return null;
+      /* v2.75 — Pho Dec 13 11:51: amount BEFORE the BOTH/mixed keyword with
+         no amount after ('Geta ~600 ~အောက်စုံ') = same BOTH bet, amount on
+         both legs. Move the amount after the keyword and parse normally. */
+      (function(){
+        var kws = OU_BOTH_OVER_KW.concat(OU_BOTH_UNDER_KW);
+        for (var i=0;i<kws.length;i++){
+          if (s.endsWith(kws[i])){
+            var pre = s.slice(0, s.length - kws[i].length).trim();
+            var pm2 = pre.match(/^(.*?)\s*(\d+(?:\.\d+)?)$/);
+            if (pm2 && pm2[1].trim()){ s = pm2[1].trim() + ' ' + kws[i] + ' ' + pm2[2]; return; }
+          }
+        }
+        var mm2 = s.match(/^(.*?)\s*(\d+(?:\.\d+)?)\s*(ဘော်ဒီ\s*(?:အပေါ်|ပေါ်)\s*ဂိုး(?:အအောက်|အောက်)|ဘော်ဒီ\s*(?:အအောက်|အောက်)\s*ဂိုး(?:အပေါ်|ပေါ်)|bd\s*(?:အပေါ်|ပေါ်)\s*ga|gp\s*bd\s*(?:အအောက်|အောက်))$/i);
+        if (mm2 && mm2[1].trim()) s = mm2[1].trim() + ' ' + mm2[3] + ' ' + mm2[2];
+      })();
       var ex = extractBoardAmount(s);
       if (!ex) return { valid:false, amount:0 };
       var amount = ex.amount;
@@ -3450,7 +3466,7 @@
            (ဂဏန်း အပိုင်း က ရိုးရိုးစာကြောင်း ပဲ ဖြစ်၊ သိန်း/သောင်း မပါဘူး — amount ကို
            အရင် ခွဲထုတ်ပြီးပြီမို့ ဒီ regex က ပေါင်း body ငွေ ကိုပဲ ရှာတယ်။) */
         if (!teamEn && market === 'ou' && !isBoth){
-          var bodyM = rest.match(boardEntryX100() ? /^(.*?)(\d+(?:\.\d+)?)$/ : /^(.*?)(\d+)$/);
+          var bodyM = rest.match(boardEntryX100() ? /^(.*?)(\d+(?:\.\d+)?)[\s=+\-]*$/ : /^(.*?)(\d+)[\s=+\-]*$/); /* v2.75: trailing '=' junk after body amount */
           if (bodyM){
             var teamPart = bodyM[1].trim();
             var bAmt = boardEntryX100() ? Math.round(parseFloat(bodyM[2]) * 100) : parseInt(bodyM[2], 10);
