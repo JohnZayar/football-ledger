@@ -1235,7 +1235,7 @@
         <div class="set-card" id="formulaRefCard" style="margin-top:12px">
           <div id="formulaRef"></div>
         </div>
-        <div class="set-version">v2.73 · versionCode 84</div>
+        <div class="set-version">v2.74 · versionCode 85</div>
       </section>
     </main>
 
@@ -2259,7 +2259,8 @@
       if (!(lk in ALIASES_LC)) ALIASES_LC[lk] = ALIASES[k];
     });
     /* v2.30 — separator-normalised alias lookup: a team name containing any
-       Board separator ('.' ',' '-' '/' '=' ':' '_' '~' '(' ')' '{' '}')
+       Board separator (same set as normBoardLine, v2.74 widened — e.g. the
+       apostrophe in "Borussia M'gladbach")
        also resolves with those chars read as spaces (Pho Dec 5). E.g.
        'FC St. Pauli' also resolves as 'FC St Pauli', 'Corinthians
        Paulista (SP)' as 'Corinthians Paulista SP', 'Zulte-Waregem' as
@@ -2267,7 +2268,7 @@
     var ALIASES_NORM = {};
     function buildAliasesNorm(){
       Object.keys(ALIASES).forEach(function(k){
-        var nk = k.replace(/[.,\/:=_\-~(){}]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+        var nk = k.replace(/[.,\/:=_\-~(){};'"!`´°•@\[\]*#$%^&|\\<>?၊။…–—‘’“”\u200b\u200c\u200d\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
         if (nk && !(nk in ALIASES_NORM)) ALIASES_NORM[nk] = ALIASES[k];
       });
     }
@@ -3239,9 +3240,9 @@
     /* ဂိုး Over/Under နောက်ဆက် စကားလုံးတွေ — အရှည်ဆုံး အရင် စစ်တယ် (တိုတဲ့ နောက်ဆက်က
        ရှည်တဲ့ နောက်ဆက်ရဲ့ အစိတ်အပိုင်းကို လုမသွားအောင်)။ လက်တင် စာလုံးတွေကို
        အကြီး/အသေး မခွဲဘဲ စစ်တယ် (Goldover / GoldOver / GOLDOVER အကုန် တူတူပဲ) */
-    var OU_OVER_KW = ['ဂိုးပေါင်းအပေါ်','ဂိုးအပေါ်','ဂိုးပေါ်','Goldover','goalover','ဂိုးOver','ဂိုးup','goalအပေါ်','Goalပေါ်','Gအပေါ်','Gပေါ်','Goalpaw','Goalp','Gover','Gpaw','GoldP','GP','goldup','goalup','goup','gup','goover','go+','g+','gold+','gp']
+    var OU_OVER_KW = ['ဂိုးပေါင်းအပေါ်','ဂိုးအပေါ်','ဂိုးပေါ်','Goldover','goalover','ဂိုးOver','ဂိုးup','goalအပေါ်','Goalပေါ်','Gအပေါ်','Gပေါ်','Goalpaw','Goalp','Gover','Gpaw','GoldP','GP','goldup','goalup','goup','gup','goover','go+','g+','gold+','goal+','gp']
       .sort(function(a,b){ return b.length - a.length; });
-    var OU_UNDER_KW = ['ဂိုးပေါင်းအောက်','ဂိုးအအောက်','ဂိုးအောက်','goalအအောက်','goalအောက်','Goldunder','ဂိုးunder','ဂိုးDown','ဂိုးout','ဂိုးA','6အောက်','Gအအောက်','Gအောက်','Gunder','Goalout','goalunder','GoldA','GA','golddown','goaldown','godown','gounder','goala','Gout','Gd','gdown','go-','g-','gold-']
+    var OU_UNDER_KW = ['ဂိုးပေါင်းအောက်','ဂိုးအအောက်','ဂိုးအောက်','goalအအောက်','goalအောက်','Goldunder','ဂိုးunder','ဂိုးDown','ဂိုးout','ဂိုးA','6အောက်','Gအအောက်','Gအောက်','Gunder','Goalout','goalunder','GoldA','GA','golddown','goaldown','godown','gounder','goala','Gout','Gd','gdown','go-','g-','gold-','goal-']
       .sort(function(a,b){ return b.length - a.length; });
     /* v2.23 — new goal keywords (Pho Dec 5, "ဘာဖြစ်ဖြစ်ရအောင်လုပ်ပေးပါ"):
        OVER += 'go up', 'over'; UNDER += 'gdown', 'under' (Latin,
@@ -3282,7 +3283,16 @@
     var OU_BOTH_UNDER_KW = ['စုံအအောက်','အအောက်စုံ','ဇုံအအောက်','စုံအောက်','အောက်စုံ','ဇုံအောက်','အောက်ဇုံ','အောက်ဆုံ','ဆုံအောက်'].sort(function(a,b){ return b.length - a.length; });
     /* v2.30 — Board line normaliser (Pho Dec 5): '.' ',' '-' '/' '=' ':'
        '_' '~' '(' ')' '{' '}' are token separators (v2.23: only '.' ','
-       '(' ')'). A '.' between two digits is a decimal point (short-mode
+       '(' ')').
+       v2.74 — Pho Dec 13 10:58: message-pasted lines carry junk symbols
+       between tokens ('``မန်ယူ**500**ပေါ် - ၆၀၀´´') — whatever symbol
+       sits between tokens is tolerated, no manual cleanup. Separator set
+       widened: ; ' " ! ` ´ ° • @ [ ] * # $ % ^ & | \ < > ? ၊ ။ … – —
+       smart quotes, zero-width chars. Meaningful symbols keep meaning via
+       the protections below: decimal '.' and thousand ',' between digits,
+       price '-'/'=' forms, keyword 'g-'/'go-'/'gold-'; '+' is NOT a
+       separator at all (prices 1+90, keywords g+/go+/gold+). Unknown
+       WORDS still stay red — only symbols are ignored. A '.' between two digits is a decimal point (short-mode
        amounts like 105.5) and ',' between digits is a thousand separator —
        both are kept. A '-' between two digits is a price dash (1-35/3-55),
        a '-' after a digit at a word end is a bare-sign price (1-), and
@@ -3296,11 +3306,11 @@
       s = s.replace(/(\d),(\d)/g, '$1$2');
       s = s.replace(/(\d)-(\d)/g, '$1\u0002$2');
       s = s.replace(/(\d)-(?=\s|$)/g, '$1\u0002');
-      s = s.replace(/\b(gold|go|g)-(?=[\s\d]|$)/gi, function(m, w){ return w + '\u0002'; });
+      s = s.replace(/\b(gold|goal|go|g)\s*([+-])(?=[\s\d]|$)/gi, function(m, w, sign){ return w + (sign === '+' ? '\u0004' : '\u0002'); }); /* v2.74 Pho Dec 13 10:59: G+/G-/Goal+/Goal- and spaced 'g +'/'g -' keep meaning — sign never stripped */
       s = s.replace(/(\d)=/g, '$1\u0003');
       s = s.replace(/=([+-])/g, function(m, sign){ return '\u0003' + (sign === '+' ? '\u0004' : '\u0005'); });
       s = s.replace(/^(\s*)=(?=\s|$)/, '$1\u0003');
-      s = s.replace(/[.,\/=:_\-~(){}]/g, ' ');
+      s = s.replace(/[.,\/:=_\-~(){};'"!`´°•@\[\]*#$%^&|\\<>?၊။…–—‘’“”\u200b\u200c\u200d\ufeff]/g, ' ');
       s = s.replace(/\u0001/g, '.').replace(/\u0002/g, '-').replace(/\u0003/g, '=').replace(/\u0004/g, '+').replace(/\u0005/g, '-');
       return s.replace(/\s+/g, ' ').trim();
     }
@@ -6845,6 +6855,18 @@
       });
       return '<div class="fref-chips">' + out.join('') + '</div>';
     }
+    /* v2.74 — Pho Dec 13 10:58: Name list shows ONLY the 5 main leagues
+       (96 teams, incl Inter/PSG/Gladbach/St Pauli), not all 664.
+       Canonical names only; mm/aliases still render from the live maps
+       (ALIASES / TEAM_MM / remoteTeams / userTeamNames), search works
+       within the 96. Board parsing itself still accepts every team. */
+    var FREF_MAIN_LEAGUES = [
+      { league:'Premier League', leagueMm:'ပရီးမီးယားလိဂ်', teams:['Arsenal','Aston Villa','Bournemouth','Brentford','Brighton','Burnley','Chelsea','Crystal Palace','Everton','Fulham','Leeds United','Liverpool','Manchester City','Manchester United','Newcastle United','Nottingham Forest','Sunderland','Tottenham Hotspur','West Ham United','Wolverhampton Wanderers'] },
+      { league:'La Liga', leagueMm:'လာလီဂါ', teams:['Real Madrid','Barcelona','Atletico Madrid','Athletic Bilbao','Villarreal','Real Betis','Celta Vigo','Rayo Vallecano','Osasuna','Mallorca','Real Sociedad','Getafe','Espanyol','Sevilla','Girona','Valencia','Alaves','Elche','Levante','Oviedo'] },
+      { league:'Bundesliga', leagueMm:'ဘွန်ဒက်လီဂါ', teams:['Bayern Munich','Borussia Dortmund','RB Leipzig','Bayer Leverkusen','Eintracht Frankfurt','VfB Stuttgart','SC Freiburg','Mainz','Werder Bremen','Borussia M\'gladbach','Wolfsburg','Augsburg','Union Berlin','TSG Hoffenheim','FC St. Pauli','Hamburger SV','FC Koln','Heidenheim'] },
+      { league:'Serie A', leagueMm:'စီးရီးအေ', teams:['Napoli','Inter Milan','Juventus','AC Milan','Atalanta','Roma','Lazio','Fiorentina','Bologna','Como','Torino','Udinese','Genoa','Cagliari','Parma','Lecce','Verona','Pisa','Cremonese','Sassuolo'] },
+      { league:'Ligue 1', leagueMm:'လီဂူး ၁', teams:['PSG','Marseille','Monaco','Lille','Lyon','Nice','Lens','Rennes','Strasbourg','Toulouse','Brest','Nantes','Angers','Auxerre','Le Havre','Lorient','Metz','Paris FC'] }
+    ];
     function frefTeamRows(filter){
       var byEn = {};
       Object.keys(ALIASES).forEach(function(a){
@@ -6853,7 +6875,6 @@
         if (!byEn[en]) byEn[en] = {};
         byEn[en][a] = 1;
       });
-      TEAM_CATALOG.forEach(function(t){ if (t && t.en && !byEn[t.en]) byEn[t.en] = {}; });
       Object.keys(remoteTeams).forEach(function(en){
         if (!byEn[en]) byEn[en] = {};
         var rec = remoteTeams[en];
@@ -6865,25 +6886,27 @@
         if (rec && Array.isArray(rec.aliases)) rec.aliases.forEach(function(a){ if (a) byEn[en][String(a)] = 1; });
       });
       var q = (filter || '').trim().toLowerCase();
-      var ens = Object.keys(byEn).sort();
       var rows = [], total = 0;
-      for (var i = 0; i < ens.length; i++){
-        var en = ens[i], mm = TEAM_MM[en] || '';
-        var aliases = Object.keys(byEn[en]).filter(function(a){
-          return a.toLowerCase() !== en.toLowerCase() && a !== mm;
-        }).sort();
-        if (q){
-          var hay = (en + ' ' + mm + ' ' + aliases.join(' ')).toLowerCase();
-          if (hay.indexOf(q) === -1) continue;
-        }
-        total++;
-        if (rows.length >= 1000) continue;
-        rows.push('<div class="fref-team"><span class="fref-en">' + esc(en) + '</span>' +
-          (mm ? ' <span class="fref-mm">' + esc(mm) + '</span>' : '') +
-          (aliases.length ? '<div class="fref-alias">' + aliases.map(function(a){ return '<span class="fref-chip">' + esc(a) + '</span>'; }).join('') + '</div>' : '') +
-          '</div>');
-      }
-      return '<div class="fref-count">' + total + ' သင်း' + (total > rows.length ? ' · ' + rows.length + ' ပြထားတယ် — ရှာပါ' : '') + '</div>' + rows.join('');
+      FREF_MAIN_LEAGUES.forEach(function(lg){
+        var lgRows = [];
+        lg.teams.forEach(function(en){
+          var mm = TEAM_MM[en] || '';
+          var aliases = Object.keys(byEn[en] || {}).filter(function(a){
+            return a.toLowerCase() !== en.toLowerCase() && a !== mm;
+          }).sort();
+          if (q){
+            var hay = (en + ' ' + mm + ' ' + aliases.join(' ') + ' ' + lg.league + ' ' + lg.leagueMm).toLowerCase();
+            if (hay.indexOf(q) === -1) return;
+          }
+          total++;
+          lgRows.push('<div class="fref-team"><span class="fref-en">' + esc(en) + '</span>' +
+            (mm ? ' <span class="fref-mm">' + esc(mm) + '</span>' : '') +
+            (aliases.length ? '<div class="fref-alias">' + aliases.map(function(a){ return '<span class="fref-chip">' + esc(a) + '</span>'; }).join('') + '</div>' : '') +
+            '</div>');
+        });
+        if (lgRows.length) rows.push('<div class="fref-note"><b>' + esc(lg.leagueMm) + ' · ' + esc(lg.league) + '</b></div>' + lgRows.join(''));
+      });
+      return '<div class="fref-count">' + total + ' သင်း</div>' + rows.join('');
     }
     function renderFormulaRef(){
       var el = document.getElementById('formulaRef');
