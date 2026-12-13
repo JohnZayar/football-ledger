@@ -481,7 +481,8 @@
    "အာဖင်ကျယ်",
    "Ars",
    "Gunners",
-   "အာဆင်နယ်"
+   "အာဆင်နယ်",
+   "ဂန်နား"
   ],
   "code": "Ars"
  },
@@ -793,7 +794,8 @@
    "FC Bayern",
    "FC Bayern Munich",
    "Munich",
-   "ဘိုင်ယန်မြူးနစ်ခ်"
+   "ဘိုင်ယန်မြူးနစ်ခ်",
+   "မြူးနစ်"
   ],
   "code": "BAY"
  },
@@ -1777,7 +1779,8 @@
    "အက်စပန်ညို",
    "အက်စပန်းညို",
    "ESP",
-   "RCD Espanyol"
+   "RCD Espanyol",
+   "Espan"
   ],
   "code": "ESP"
  },
@@ -2187,7 +2190,9 @@
   "aliases": [
    "GIR",
    "Girona FC",
-   "ဂျီရိုနာ"
+   "ဂျီရိုနာ",
+   "ဂီရို",
+   "Giro"
   ],
   "code": "GIR"
  },
@@ -3835,7 +3840,8 @@
    "Lipz",
    "လိုက်ဇက်",
    "RBLeipzig",
-   "လိုက်ပ်ဇစ်"
+   "လိုက်ပ်ဇစ်",
+   "Leipz"
   ],
   "code": "RBL"
  },
@@ -3991,7 +3997,8 @@
    "RMA",
    "RealMadrid",
    "ရီးရဲမက်ဒရစ်",
-   "ရီးရဲလ်မက်ဒရစ်"
+   "ရီးရဲလ်မက်ဒရစ်",
+   "Madrid"
   ],
   "code": "RMA"
  },
@@ -4291,7 +4298,9 @@
   "aliases": [
    "SEV",
    "Sevilla FC",
-   "ဆီဗီးလာ"
+   "ဆီဗီးလာ",
+   "Sevi",
+   "ဆီဗီ"
   ],
   "code": "SEV"
  },
@@ -4849,7 +4858,8 @@
    "Berlin",
    "ယူနီယံဘာလင်",
    "1. FC Union Berlin",
-   "UnionBerlin"
+   "UnionBerlin",
+   "ယူနီယံ"
   ],
   "code": "FCU"
  },
@@ -4917,7 +4927,8 @@
    "ဗလင်စီယာ",
    "ဗလင်",
    "VAL",
-   "Valencia CF"
+   "Valencia CF",
+   "Valen"
   ],
   "code": "VAL"
  },
@@ -5186,7 +5197,9 @@
    "WolverhamptonWanderers",
    "WWFC",
    "ဝုဗ်ဟမ်တန်",
-   "ဝုလ်ဗ်"
+   "ဝုလ်ဗ်",
+   "ဝု",
+   "Wolve"
   ]
  },
  "Workington": {
