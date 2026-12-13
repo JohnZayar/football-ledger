@@ -1210,7 +1210,7 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.71 · versionCode 82</div>
+        <div class="set-version">v2.72 · versionCode 83</div>
       </section>
     </main>
 
@@ -3214,9 +3214,9 @@
     /* ဂိုး Over/Under နောက်ဆက် စကားလုံးတွေ — အရှည်ဆုံး အရင် စစ်တယ် (တိုတဲ့ နောက်ဆက်က
        ရှည်တဲ့ နောက်ဆက်ရဲ့ အစိတ်အပိုင်းကို လုမသွားအောင်)။ လက်တင် စာလုံးတွေကို
        အကြီး/အသေး မခွဲဘဲ စစ်တယ် (Goldover / GoldOver / GOLDOVER အကုန် တူတူပဲ) */
-    var OU_OVER_KW = ['ဂိုးပေါင်းအပေါ်','ဂိုးအပေါ်','ဂိုးပေါ်','Goldover','ဂိုးOver','Gအပေါ်','Gပေါ်','Goalpaw','Goalp','Gover','Gpaw','GoldP','GP','goldup','goalup','goup','gup','goover','go+','g+','gold+','gp']
+    var OU_OVER_KW = ['ဂိုးပေါင်းအပေါ်','ဂိုးအပေါ်','ဂိုးပေါ်','Goldover','goalover','ဂိုးOver','ဂိုးup','goalအပေါ်','Goalပေါ်','Gအပေါ်','Gပေါ်','Goalpaw','Goalp','Gover','Gpaw','GoldP','GP','goldup','goalup','goup','gup','goover','go+','g+','gold+','gp']
       .sort(function(a,b){ return b.length - a.length; });
-    var OU_UNDER_KW = ['ဂိုးပေါင်းအောက်','ဂိုးအောက်','Goldunder','ဂိုးunder','ဂိုးDown','ဂိုးout','6အောက်','Gအောက်','Gunder','Goalout','goalunder','GoldA','GA','golddown','goaldown','godown','gounder','goala','Gout','Gd','gdown','go-','g-','gold-']
+    var OU_UNDER_KW = ['ဂိုးပေါင်းအောက်','ဂိုးအအောက်','ဂိုးအောက်','goalအအောက်','goalအောက်','Goldunder','ဂိုးunder','ဂိုးDown','ဂိုးout','ဂိုးA','6အောက်','Gအအောက်','Gအောက်','Gunder','Goalout','goalunder','GoldA','GA','golddown','goaldown','godown','gounder','goala','Gout','Gd','gdown','go-','g-','gold-']
       .sort(function(a,b){ return b.length - a.length; });
     /* v2.23 — new goal keywords (Pho Dec 5, "ဘာဖြစ်ဖြစ်ရအောင်လုပ်ပေးပါ"):
        OVER += 'go up', 'over'; UNDER += 'gdown', 'under' (Latin,
@@ -3242,9 +3242,9 @@
        'Chelsea ပေါ်' and a bare 'ပေါ်' goal-only line still strip. The
        BOTH keywords are still checked FIRST (stripBothKw), so 'ပေါ်' can
        never swallow 'စုံပေါ်'/'အပေါ်စုံ'. */
-    var OU_OVER_WORD = ['gold over','gold up','g over','go up','g up','over','ပေါ်','g p']
+    var OU_OVER_WORD = ['gold over','goal over','gold up','goal up','g over','go over','go up','g up','over','ပေါ်','g p']
       .sort(function(a,b){ return b.length - a.length; });
-    var OU_UNDER_WORD = ['gold under','gold down','g under','go down','g down','g out','gdown','under','အောက်']
+    var OU_UNDER_WORD = ['gold under','goal under','gold down','goal down','g under','go under','go down','g down','goal out','g out','gdown','under','အောက်','g a']
       .sort(function(a,b){ return b.length - a.length; });
     /* v2.23 — BOTH keywords (Pho Dec 5, corrected twice): 'စုံပေါ်'/'ပေါ်စုံ'
        (and the အ-forms 'စုံအပေါ်'/'အပေါ်စုံ' — Pho's own 'မန်ယူအပေါ်စုံ')
@@ -3253,8 +3253,8 @@
        same amount on both legs. The team name identifies the FIXTURE; the
        keyword determines the side. NOT a single goal leg. Longest-first, so
        'အပေါ်စုံ' is tried before 'ပေါ်စုံ' (else the leading အ is left over). */
-    var OU_BOTH_OVER_KW = ['စုံအပေါ်','အပေါ်စုံ','စုံပေါ်','ပေါ်စုံ','ဇုံအပေါ်','ဇုံပေါ်','ပေါ်ဇုံ','ပေါ်ဆုံ'].sort(function(a,b){ return b.length - a.length; });
-    var OU_BOTH_UNDER_KW = ['စုံအောက်','အောက်စုံ','ဇုံအောက်','အောက်ဇုံ','အောက်ဆုံ'].sort(function(a,b){ return b.length - a.length; });
+    var OU_BOTH_OVER_KW = ['စုံအပေါ်','အပေါ်စုံ','စုံပေါ်','ပေါ်စုံ','ဇုံအပေါ်','ဇုံပေါ်','ပေါ်ဇုံ','ပေါ်ဆုံ','ဆုံပေါ်'].sort(function(a,b){ return b.length - a.length; });
+    var OU_BOTH_UNDER_KW = ['စုံအအောက်','အအောက်စုံ','ဇုံအအောက်','စုံအောက်','အောက်စုံ','ဇုံအောက်','အောက်ဇုံ','အောက်ဆုံ','ဆုံအောက်'].sort(function(a,b){ return b.length - a.length; });
     /* v2.30 — Board line normaliser (Pho Dec 5): '.' ',' '-' '/' '=' ':'
        '_' '~' '(' ')' '{' '}' are token separators (v2.23: only '.' ','
        '(' ')'). A '.' between two digits is a decimal point (short-mode
@@ -3303,9 +3303,16 @@
     // Checked BEFORE the single OU strips, same position as stripBothKw.
     // Only these two forms exist — no other order or combination is invented.
     function stripMixedBothKw(rest){
-      var m = rest.match(/bd\s*ပေါ်\s*ga\s*$/i);
+      /* v2.72 round 2 (Pho Dec 13 09:13): Myanmar spellings of the mixed
+         forms — 'ဘော်ဒီအပေါ်ဂိုးအောက်' = body on GIVING team + goal UNDER;
+         'ဘော်ဒီအောက်ဂိုးအပေါ်' = body on RECEIVING team + goal OVER. */
+      var m = rest.match(/ဘော်ဒီ\s*(?:အပေါ်|ပေါ်)\s*ဂိုး(?:အအောက်|အောက်)\s*$/i);
       if (m) return { pick: 'under', bothSide: 'giver', rest: rest.slice(0, m.index).trim() };
-      m = rest.match(/gp\s*bd\s*အောက်\s*$/i);
+      m = rest.match(/ဘော်ဒီ\s*(?:အအောက်|အောက်)\s*ဂိုး(?:အပေါ်|ပေါ်)\s*$/i);
+      if (m) return { pick: 'over', bothSide: 'receiver', rest: rest.slice(0, m.index).trim() };
+      m = rest.match(/bd\s*(?:အပေါ်|ပေါ်)\s*ga\s*$/i);
+      if (m) return { pick: 'under', bothSide: 'giver', rest: rest.slice(0, m.index).trim() };
+      m = rest.match(/gp\s*bd\s*(?:အအောက်|အောက်)\s*$/i);
       if (m) return { pick: 'over', bothSide: 'receiver', rest: rest.slice(0, m.index).trim() };
       return null;
     }
