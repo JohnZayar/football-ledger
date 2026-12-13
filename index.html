@@ -884,6 +884,28 @@
       .tn-btn{ flex:none; border:1.5px solid var(--line); background:var(--chip); color:var(--ink); border-radius:9px; font-weight:800; font-size:13.5px; padding:4px 12px; min-height:2.1rem; }
       .tn-btn.danger{ border-color:var(--red); background:var(--red-soft); color:var(--red); }
       .tn-empty{ color:var(--muted); font-size:14px; padding:6px 0; }
+      /* v2.73 — Settings formula reference (Pho Dec 13 09:31): expandable
+         buttons, tap opens the list inside, tap again closes. Lists are
+         rendered at runtime from the parser's own keyword constants and
+         the live team data, so they can never drift from what parses. */
+      .fref-btn{ display:flex; align-items:center; gap:8px; width:100%; text-align:left; border:none; background:transparent; color:var(--ink); font-weight:800; font-size:15px; padding:11px 12px; min-height:2.6rem; border-bottom:1px solid var(--line); }
+      .fref-btn:last-child{ border-bottom:none; }
+      .fref-btn:active{ background:var(--gold-soft); }
+      .fref-btn .fref-arrow{ margin-left:auto; color:var(--muted); font-size:12px; flex:none; }
+      .fref-subs{ margin-left:12px; border-left:2px solid var(--line); }
+      .fref-panel{ display:none; padding:8px 12px 11px; border-bottom:1px solid var(--line); }
+      .fref-panel.open{ display:block; }
+      .fref-panel:last-child{ border-bottom:none; }
+      .fref-chips{ display:flex; flex-wrap:wrap; gap:5px; }
+      .fref-chip{ background:var(--chip); border:1px solid var(--line); border-radius:999px; padding:2px 9px; font-size:13.5px; font-weight:700; }
+      .fref-note{ color:var(--muted); font-size:13px; font-weight:600; margin-top:7px; line-height:1.55; }
+      .fref-search{ width:100%; box-sizing:border-box; border:1.5px solid var(--line); border-radius:10px; background:var(--chip); color:var(--ink); font-size:15px; padding:8px 11px; margin-bottom:8px; }
+      .fref-team{ padding:6px 0; border-bottom:1px dashed var(--line); }
+      .fref-team:last-child{ border-bottom:none; }
+      .fref-team .fref-en{ font-weight:800; font-size:14.5px; }
+      .fref-team .fref-mm{ color:var(--muted); font-weight:700; font-size:13.5px; }
+      .fref-team .fref-alias{ display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+      .fref-count{ color:var(--muted); font-size:12.5px; font-weight:700; margin-bottom:4px; }
       .pin-input{ letter-spacing:8px; text-align:center; font-size:21px !important; font-weight:800; }
 
       .toast{
@@ -1210,7 +1232,10 @@
           </div>
           <div id="teamNamesList"></div>
         </div>
-        <div class="set-version">v2.72 · versionCode 83</div>
+        <div class="set-card" id="formulaRefCard" style="margin-top:12px">
+          <div id="formulaRef"></div>
+        </div>
+        <div class="set-version">v2.73 · versionCode 84</div>
       </section>
     </main>
 
@@ -3302,6 +3327,9 @@
     // (mixed: giver+under, receiver+over; both: giver+over, receiver+under).
     // Checked BEFORE the single OU strips, same position as stripBothKw.
     // Only these two forms exist — no other order or combination is invented.
+    /* v2.73 — mixed-form spellings shown in Settings formula reference;
+       stripMixedBothKw below is the parser for exactly these forms. */
+    var MIXED_BOTH_FORMS = ['ဘော်ဒီအပေါ်ဂိုးအောက်','ဘော်ဒီပေါ်ဂိုးအောက်','ဘော်ဒီအောက်ဂိုးအပေါ်','ဘော်ဒီအောက်ဂိုးပေါ်','Bdပေါ် Ga','Bdအပေါ်Ga','GpBdအောက်','GpBdအအောက်'];
     function stripMixedBothKw(rest){
       /* v2.72 round 2 (Pho Dec 13 09:13): Myanmar spellings of the mixed
          forms — 'ဘော်ဒီအပေါ်ဂိုးအောက်' = body on GIVING team + goal UNDER;
@@ -6797,6 +6825,114 @@
     }
 
     /* ================= ဆက်တင် (Settings) ================= */
+    /* ================= v2.73 — Settings formula reference (Pho Dec 13) =================
+       Settings shows ONE ဖော်မြူလာ button; tap it and the 7 section
+       buttons appear; tap each section and its list appears inside.
+       Every tap is a reversible toggle. Every list is rendered from the SAME
+       constants/data the board parser uses — OU_OVER_KW/WORD,
+       OU_UNDER_KW/WORD, OU_BOTH_*_KW, MIXED_BOTH_FORMS, and the live
+       team maps (ALIASES / TEAM_MM / TEAM_CATALOG / remoteTeams /
+       userTeamNames) — never a hand-copied list, so adding a keyword or
+       a team name updates this reference by itself. */
+    var frefOpen = {};
+    var frefMasterOpen = false;
+    function frefChips(list){
+      var seen = {}, out = [];
+      list.forEach(function(k){
+        var key = String(k).toLowerCase();
+        if (seen[key]) return; seen[key] = 1;
+        out.push('<span class="fref-chip">' + esc(k) + '</span>');
+      });
+      return '<div class="fref-chips">' + out.join('') + '</div>';
+    }
+    function frefTeamRows(filter){
+      var byEn = {};
+      Object.keys(ALIASES).forEach(function(a){
+        var en = ALIASES[a];
+        if (!en) return;
+        if (!byEn[en]) byEn[en] = {};
+        byEn[en][a] = 1;
+      });
+      TEAM_CATALOG.forEach(function(t){ if (t && t.en && !byEn[t.en]) byEn[t.en] = {}; });
+      Object.keys(remoteTeams).forEach(function(en){
+        if (!byEn[en]) byEn[en] = {};
+        var rec = remoteTeams[en];
+        if (rec && Array.isArray(rec.aliases)) rec.aliases.forEach(function(a){ if (a) byEn[en][String(a)] = 1; });
+      });
+      Object.keys(userTeamNames).forEach(function(en){
+        if (!byEn[en]) byEn[en] = {};
+        var rec = userTeamNames[en];
+        if (rec && Array.isArray(rec.aliases)) rec.aliases.forEach(function(a){ if (a) byEn[en][String(a)] = 1; });
+      });
+      var q = (filter || '').trim().toLowerCase();
+      var ens = Object.keys(byEn).sort();
+      var rows = [], total = 0;
+      for (var i = 0; i < ens.length; i++){
+        var en = ens[i], mm = TEAM_MM[en] || '';
+        var aliases = Object.keys(byEn[en]).filter(function(a){
+          return a.toLowerCase() !== en.toLowerCase() && a !== mm;
+        }).sort();
+        if (q){
+          var hay = (en + ' ' + mm + ' ' + aliases.join(' ')).toLowerCase();
+          if (hay.indexOf(q) === -1) continue;
+        }
+        total++;
+        if (rows.length >= 1000) continue;
+        rows.push('<div class="fref-team"><span class="fref-en">' + esc(en) + '</span>' +
+          (mm ? ' <span class="fref-mm">' + esc(mm) + '</span>' : '') +
+          (aliases.length ? '<div class="fref-alias">' + aliases.map(function(a){ return '<span class="fref-chip">' + esc(a) + '</span>'; }).join('') + '</div>' : '') +
+          '</div>');
+      }
+      return '<div class="fref-count">' + total + ' သင်း' + (total > rows.length ? ' · ' + rows.length + ' ပြထားတယ် — ရှာပါ' : '') + '</div>' + rows.join('');
+    }
+    function renderFormulaRef(){
+      var el = document.getElementById('formulaRef');
+      if (!el) return;
+      var secs = [
+        { id:'over',   label:'GoalOver',   body: frefChips(OU_OVER_KW.concat(OU_OVER_WORD)) },
+        { id:'under',  label:'Goalunder',  body: frefChips(OU_UNDER_KW.concat(OU_UNDER_WORD)) },
+        { id:'bothOver',  label:'အပေါ်စုံ', body: frefChips(OU_BOTH_OVER_KW) +
+            '<div class="fref-note">အသင်း + အပေါ်စုံ + ငွေ = ဘော်ဒီ ပေးတဲ့အသင်း + ဂိုးအပေါ် (ငွေ တူတူ)</div>' },
+        { id:'bothUnder', label:'အောက်စုံ', body: frefChips(OU_BOTH_UNDER_KW) +
+            '<div class="fref-note">အသင်း + အောက်စုံ + ငွေ = ဘော်ဒီ ရတဲ့အသင်း + ဂိုးအောက် (ငွေ တူတူ)</div>' },
+        { id:'mixed',  label:'အရော',       body: frefChips(MIXED_BOTH_FORMS) +
+            '<div class="fref-note">ဘော်ဒီအပေါ်ဂိုးအောက် = ဘော်ဒီ ပေးတဲ့အသင်း + ဂိုးအောက်<br>ဘော်ဒီအောက်ဂိုးအပေါ် = ဘော်ဒီ ရတဲ့အသင်း + ဂိုးအပေါ်</div>' },
+        { id:'bare',   label:'ပေါ် / အောက်', body: frefChips(['ပေါ်','အောက်']) +
+            '<div class="fref-note">မန်ယူ ၅၀၀အောက်၅၀၀ = မန်ယူ ၅၀၀ + ဂိုးအောက် ၅၀၀<br>မန်ယူ၁၀၀၀ပေါ် ၁၀၀၀ = မန်ယူ ၁၀၀၀ + ဂိုးအပေါ် ၁၀၀၀</div>' },
+        { id:'name',   label:'Name',       body: '<input class="fref-search" id="frefNameSearch" type="text" autocomplete="off" placeholder="အသင်း ရှာရန် — ဥပမာ မန် / man" /><div id="frefNameList">' +
+            (frefOpen.name ? frefTeamRows('') : '') + '</div>' }
+      ];
+      var master = '<button class="fref-btn" type="button" data-fref="__master" aria-expanded="' + frefMasterOpen + '">' +
+        'ဖော်မြူလာ<span class="fref-arrow">' + (frefMasterOpen ? '🔺' : '🔻') + '</span></button>';
+      if (!frefMasterOpen){ el.innerHTML = master; return; }
+      el.innerHTML = master + '<div class="fref-subs">' + secs.map(function(sec){
+        var open = !!frefOpen[sec.id];
+        return '<button class="fref-btn" type="button" data-fref="' + sec.id + '" aria-expanded="' + open + '">' +
+          esc(sec.label) + '<span class="fref-arrow">' + (open ? '🔺' : '🔻') + '</span></button>' +
+          '<div class="fref-panel' + (open ? ' open' : '') + '" id="frefPanel-' + sec.id + '">' + sec.body + '</div>';
+      }).join('') + '</div>';
+      var search = document.getElementById('frefNameSearch');
+      if (search) search.addEventListener('input', function(){
+        var list = document.getElementById('frefNameList');
+        if (list) list.innerHTML = frefTeamRows(search.value);
+      });
+    }
+    (function(){
+      var el = document.getElementById('formulaRef');
+      if (!el) return;
+      el.addEventListener('click', function(e){
+        var btn = e.target.closest('[data-fref]');
+        if (!btn) return;
+        var id = btn.getAttribute('data-fref');
+        if (id === '__master'){
+          frefMasterOpen = !frefMasterOpen;
+          if (!frefMasterOpen) frefOpen = {};
+        } else {
+          frefOpen[id] = !frefOpen[id];
+        }
+        renderFormulaRef();
+      });
+    })();
     function renderSettings(){
       document.getElementById('pinState').textContent = pinIsSet() ? '••••' : 'မသတ်မှတ်ရသေး';
       document.getElementById('langMy').classList.toggle('on', lang === 'my');
@@ -6807,6 +6943,7 @@
       document.getElementById('shareOn').classList.toggle('on', shareTeamNames);
       renderTeamNamesList(); /* v2.45 — အသင်း အမည် စာရင်း */
       renderRemoteTeamsRow(); /* v2.47 — online team-list date/count */
+      renderFormulaRef(); /* v2.73 — formula reference buttons */
     }
     /* ================= v2.45 — အသင်း အမည် ထည့်/ပြင် (Pho Dec 6 20:00) =================
        One sheet + one Settings list; reuses .overlay/.sheet/.field/
