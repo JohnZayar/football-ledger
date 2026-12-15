@@ -1016,14 +1016,14 @@
       <section class="page" id="page-board">
         <div class="board">
           <div class="board-top">
-            <select class="board-person" id="boardPerson" aria-label="လူ ရွေးရန်"></select>
+            <select class="board-person" id="boardPerson" aria-label="လူ ရွေးရန်" autocomplete="off"></select>
             <span class="type-chip" id="boardPersonType">ထိုးသား</span>
             <span class="board-date" id="boardDate">02.12.2026</span>
           </div>
           <div class="board-suggest" id="boardSuggest" aria-hidden="true"></div>
           <div class="board-wrap">
             <div class="board-backdrop" id="boardBackdrop" aria-hidden="true"></div>
-            <textarea id="boardInput" rows="7" spellcheck="false" aria-label="စာရင်း ရိုက်ထည့်ရန် ဘုတ်"></textarea>
+            <textarea id="boardInput" rows="7" spellcheck="false" aria-label="စာရင်း ရိုက်ထည့်ရန် ဘုတ်" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
           </div>
           <div class="board-count" id="boardCount"></div>
           <button class="board-addteam" id="boardAddTeam" type="button">＋ အသင်းထည့်</button>
@@ -1043,7 +1043,7 @@
       <section class="page" id="page-ledger">
         <div class="ledger-top">
           <h2 class="page-title">လည်ဂျာ</h2>
-          <select id="ledgerPerson" aria-label="လူ ရွေးရန်"></select>
+          <select id="ledgerPerson" aria-label="လူ ရွေးရန်" autocomplete="off"></select>
           <button type="button" class="ledger-showall-btn" id="ledgerShowAll" aria-pressed="false">ပွဲအကုန်</button>
           <div id="limiteArea"></div>
         </div>
@@ -1063,7 +1063,7 @@
           </div>
           <div class="field">
             <label for="newType">အမျိုးအစား</label>
-            <select id="newType">
+            <select id="newType" autocomplete="off">
               <option value="ထိုးသား">ထိုးသား</option>
               <option value="အကန်ဒိုင်">အကန်ဒိုင်</option>
             </select>
@@ -1072,7 +1072,7 @@
             <label for="newComm">ကော်မရှင် %</label>
             <div class="comm-step">
               <button class="comm-step-btn" type="button" data-comm="newComm:-1" aria-label="ကော်မရှင် လျှော့">−</button>
-              <input id="newComm" type="number" inputmode="numeric" min="0" max="100" placeholder="0" />
+              <input id="newComm" type="number" inputmode="numeric" min="0" max="100" placeholder="0" autocomplete="off" />
               <button class="comm-step-btn" type="button" data-comm="newComm:1" aria-label="ကော်မရှင် တိုး">+</button>
             </div>
           </div>
@@ -1086,7 +1086,7 @@
         <p class="page-hint">ဘောက်ချာ ကတ်ကို ကြာကြာ ဖိနှိပ်ရင် ပြင် / ဖျက် လုပ်နိုင်တယ်</p>
         <div class="person-filter">
           <label for="voucherPerson">လူ</label>
-          <select id="voucherPerson"></select>
+          <select id="voucherPerson" autocomplete="off"></select>
         </div>
         <div id="voucherList"></div>
       </section>
@@ -1097,7 +1097,7 @@
         <div class="overflow-card">
           <div class="overflow-lines" id="overflowLines"></div>
           <div class="overflow-akan-row">
-            <select class="board-person" id="overflowAkan" aria-label="အကန်ဒိုင် ရွေးရန်"></select>
+            <select class="board-person" id="overflowAkan" aria-label="အကန်ဒိုင် ရွေးရန်" autocomplete="off"></select>
             <button class="share-btn" id="shareOverflow">Share</button>
           </div>
           <div class="overflow-confirm" id="overflowConfirm" hidden>
@@ -1124,7 +1124,7 @@
         </div>
         <div class="date-pick">
           <label for="dailyDate">နေ့</label>
-          <select id="dailyDate">
+          <select id="dailyDate" autocomplete="off">
             <option value="2026-11-30">30.11.2026</option>
             <option value="2026-12-01">01.12.2026</option>
             <option value="2026-12-02" selected>02.12.2026</option>
@@ -1149,7 +1149,7 @@
         </div>
         <div class="date-pick">
           <label for="weeklyDate">နေ့</label>
-          <select id="weeklyDate">
+          <select id="weeklyDate" autocomplete="off">
             <option value="2026-11-30">30.11.2026</option>
             <option value="2026-12-01">01.12.2026</option>
             <option value="2026-12-02" selected>02.12.2026</option>
@@ -1235,7 +1235,7 @@
         <div class="set-card" id="formulaRefCard" style="margin-top:12px">
           <div id="formulaRef"></div>
         </div>
-        <div class="set-version">v2.75 · versionCode 86</div>
+        <div class="set-version">v2.76 · versionCode 87</div>
       </section>
     </main>
 
@@ -1299,7 +1299,7 @@
         <h3 id="fixtureSheetTitle">ပွဲစဉ် အသစ် ထည့်ရန်</h3>
         <div class="field">
           <label for="fLeague">လိဂ်</label>
-          <select id="fLeague"></select>
+          <select id="fLeague" autocomplete="off"></select>
         </div>
         <div id="fLeagueNew" style="display:none">
           <div class="fx-2col">
@@ -1315,12 +1315,12 @@
         </div>
         <div class="field">
           <label for="fTime">အချိန်</label>
-          <input id="fTime" type="time" value="21:30" />
+          <input id="fTime" type="time" value="21:30" autocomplete="off" />
         </div>
         <div class="field">
           <label for="fHomePick">အိမ်ရှင် အသင်း ရွေးရန် (စာရင်း)</label>
           <input id="fHomeFilter" type="text" autocomplete="off" placeholder="အသင်း ရှာရန် — ဥပမာ မန် / man" />
-          <select id="fHomePick"></select>
+          <select id="fHomePick" autocomplete="off"></select>
         </div>
         <div class="fx-2col">
           <div class="field">
@@ -1335,7 +1335,7 @@
         <div class="field">
           <label for="fAwayPick">ဧည့်သည် အသင်း ရွေးရန် (စာရင်း)</label>
           <input id="fAwayFilter" type="text" autocomplete="off" placeholder="အသင်း ရှာရန် — ဥပမာ မန် / man" />
-          <select id="fAwayPick"></select>
+          <select id="fAwayPick" autocomplete="off"></select>
         </div>
         <div class="fx-2col">
           <div class="field">
@@ -1354,7 +1354,7 @@
           </div>
           <div class="field">
             <label for="fBodySide">စျေး ပေးတဲ့ဘက်</label>
-            <select id="fBodySide">
+            <select id="fBodySide" autocomplete="off">
               <option value="home">အိမ်ရှင်</option>
               <option value="away">ဧည့်သည်</option>
             </select>
@@ -1382,7 +1382,7 @@
         </div>
         <div class="field">
           <label for="qpType">အမျိုးအစား</label>
-          <select id="qpType">
+          <select id="qpType" autocomplete="off">
             <option value="ထိုးသား">ထိုးသား</option>
             <option value="အကန်ဒိုင်">အကန်ဒိုင်</option>
           </select>
@@ -1391,7 +1391,7 @@
           <label for="qpComm">ကော်မရှင် %</label>
           <div class="comm-step">
             <button class="comm-step-btn" type="button" data-comm="qpComm:-1" aria-label="ကော်မရှင် လျှော့">−</button>
-            <input id="qpComm" type="number" inputmode="numeric" min="0" max="100" placeholder="0" />
+            <input id="qpComm" type="number" inputmode="numeric" min="0" max="100" placeholder="0" autocomplete="off" />
             <button class="comm-step-btn" type="button" data-comm="qpComm:1" aria-label="ကော်မရှင် တိုး">+</button>
           </div>
         </div>
@@ -1492,7 +1492,7 @@
       <div class="sheet">
         <h3 id="msTitle">ပွဲ စာရင်း</h3>
         <div class="sheet-sub" id="msSub"></div>
-        <select id="msPersonFilter" class="ms-filter" aria-label="ထိုးသား ရွေး"></select>
+        <select id="msPersonFilter" class="ms-filter" aria-label="ထိုးသား ရွေး" autocomplete="off"></select>
         <div id="msList"></div>
         <div class="ms-hint">စုစုပေါင်း ကို နှိပ်ပြီး အနိုင်/အရှုံး/အကျန် အချုပ် ကြည့်ပါ</div>
         <div class="sheet-actions">
@@ -1555,7 +1555,7 @@
         <h3>စျေး ပြင်</h3>
         <div class="sheet-sub" id="lpSub"></div>
         <div id="lpHead"></div>
-        <input id="lpPrice" type="hidden" />
+        <input id="lpPrice" type="hidden" autocomplete="off" />
         <div class="seg-price" id="lpSegRow">
           <button class="seg-part" type="button" id="lpSegMain" aria-label="မိန်း ပြင်">1</button>
           <button class="seg-part seg-sign" type="button" id="lpSegSign" aria-label="လက္ခဏာ ပြောင်း">+</button>
@@ -4200,7 +4200,7 @@
       limiteArea.classList.add('editing');
       limiteArea.innerHTML =
         '<div class="limite-edit">' +
-          '<input type="number" inputmode="numeric" step="any" id="limiteInput" value="' + (shortAmt ? shortStr(limite) : limite) + '" aria-label="Limite" />' +
+          '<input type="number" inputmode="numeric" step="any" id="limiteInput" value="' + (shortAmt ? shortStr(limite) : limite) + '" aria-label="Limite" autocomplete="off" />' +
           '<button class="ok" id="limiteOk">သိမ်း</button>' +
           '<button class="cancel" id="limiteCancel">မလုပ်</button>' +
         '</div>';
@@ -6367,7 +6367,7 @@
     }
     /* v2.58 — team-picker search filter (Pho Dec 8 17:14: "အသင်းရွေးရတာ
        ငါအသက်ထွက်တော့မယ်"): v2.56 offers ALL 664 catalog teams for a UEFA
-       league, so finding one team in a plain <select> means scrolling
+       league, so finding one team in a plain <select autocomplete="off"> means scrolling
        forever. A filter input sits above EACH team dropdown; typing
        filters that dropdown live — substring match on the English name
        AND the Myanmar name, case-insensitive ("man" finds Man Utd /
@@ -7226,5 +7226,19 @@
   <div id="gate" class="gate" style="display:none"></div>
 <script src="gate.js"></script>
     <div id="flPrintArea" aria-hidden="true"></div>
-  </body>
+  <script>
+/* Autofill off (Pho Dec 15 22:38): Android Chrome "Auto-fill" bubble must not
+   appear on entry/board fields. Genuine credential fields (username /
+   current-password / new-password) keep their autocomplete so login works.
+   Dynamic fields are covered by the observer + focusin guard. */
+(function(){try{
+  var KEEP={username:1,'current-password':1,'new-password':1};
+  function fix(el){if(!el||!el.getAttribute)return;var a=(el.getAttribute('autocomplete')||'').toLowerCase();if(!KEEP[a])el.setAttribute('autocomplete','off');}
+  function scan(root){if(!root||!root.querySelectorAll)return;root.querySelectorAll('input,textarea,select').forEach(fix);}
+  scan(document);
+  if(window.MutationObserver&&document.body){new MutationObserver(function(ms){ms.forEach(function(m){if(m.addedNodes)m.addedNodes.forEach(function(n){if(n.nodeType===1){fix(n);scan(n);}});});}).observe(document.body,{childList:true,subtree:true});}
+  document.addEventListener('focusin',function(e){fix(e.target);},true);
+}catch(e){}})();
+</script>
+</body>
 </html>
