@@ -1235,7 +1235,7 @@
         <div class="set-card" id="formulaRefCard" style="margin-top:12px">
           <div id="formulaRef"></div>
         </div>
-        <div class="set-version">v2.76 · versionCode 87</div>
+        <div class="set-version">v2.77 · versionCode 88</div>
       </section>
     </main>
 
@@ -7239,6 +7239,31 @@
   if(window.MutationObserver&&document.body){new MutationObserver(function(ms){ms.forEach(function(m){if(m.addedNodes)m.addedNodes.forEach(function(n){if(n.nodeType===1){fix(n);scan(n);}});});}).observe(document.body,{childList:true,subtree:true});}
   document.addEventListener('focusin',function(e){fix(e.target);},true);
 }catch(e){}})();
+</script>
+<script>
+/* App-open cache registration (Pho Dec 16): instant reopen from Viber.
+   Reloads once onto a new shell only if nothing typed yet. */
+(function () {
+  if (!('serviceWorker' in navigator) || location.protocol.indexOf('http') !== 0) return;
+  var t0 = Date.now(), dirty = false;
+  ['input', 'change', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, function () { dirty = true; }, true);
+  });
+  navigator.serviceWorker.addEventListener('message', function (e) {
+    if (!e.data || e.data.type !== 'shell-updated' || dirty) return;
+    if (Date.now() - t0 > 20000) return;
+    try {
+      if (sessionStorage.getItem('shellReloaded')) return;
+      sessionStorage.setItem('shellReloaded', '1');
+    } catch (err) {}
+    location.reload();
+  });
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js')
+      .then(function (r) { if (r.update) r.update().catch(function () {}); })
+      .catch(function () {});
+  });
+})();
 </script>
 </body>
 </html>
