@@ -5,7 +5,7 @@
  * Same-origin GET only — PocketBase/bot API (cross-origin) never cached.
  * Cache name is versioned per release; old caches deleted on activate.
  * Web only: APK WebView (file://) has no serviceWorker, files are local. */
-const CACHE_NAME = 'football-shell-v2.77';
+const CACHE_NAME = 'football-shell-v2.78';
 const CACHE_PREFIX = 'football-shell-';
 const SHELL = [
     './',
@@ -38,6 +38,10 @@ self.addEventListener('fetch', (e) => {
     if (req.method !== 'GET') return;
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
+    /* v2.78 — data JSON is never shell: fixtures (with opening prices)
+       and team names must come fresh from the network, not the cache. */
+    if (/\/(?:fixtures-today|team-data)\.json$/.test(url.pathname)) return;
+    if (url.pathname.indexOf('/api/') !== -1) return;
     if (req.headers.get('range')) return;
     const isNav = req.mode === 'navigate';
     e.respondWith(

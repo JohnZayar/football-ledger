@@ -392,14 +392,17 @@
          .fx-page-head flex row below. This SUPERSEDES the v2.61b
          placement (slim row at the top of #fixtureList, beside the
          topmost fixture) — .fx-auto-row is gone. */
-      .fx-page-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:7px; }
+      .fx-page-head{ display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:7px; }
       .fx-page-head .page-title{ margin:0; }
+      /* v2.78 — TWO small switches stacked top-right (Pho Dec 16 20:30:
+         this switch smaller, put 2): Auto Fixtures / Auto odds. */
+      .auto-sw-col{ display:flex; flex-direction:column; gap:4px; align-items:flex-end; flex:none; }
       .auto-sw-wrap{ display:flex; align-items:center; gap:6px; flex:none; }
-      .auto-sw-label{ font-size:13px; font-weight:700; color:var(--ink); }
-      .auto-sw{ width:44px; height:24px; border-radius:12px; border:1.5px solid var(--line); background:#46586e; padding:0; position:relative; cursor:pointer; flex:none; }
-      .auto-sw .auto-sw-knob{ position:absolute; top:2px; left:2px; width:17px; height:17px; border-radius:50%; background:#fff; transition:left .15s ease; }
+      .auto-sw-label{ font-size:12px; font-weight:700; color:var(--ink); white-space:nowrap; }
+      .auto-sw{ width:36px; height:20px; min-height:20px; border-radius:10px; border:1.5px solid var(--line); background:#46586e; padding:0; position:relative; cursor:pointer; flex:none; }
+      .auto-sw .auto-sw-knob{ position:absolute; top:2px; left:2px; width:13px; height:13px; border-radius:50%; background:#fff; transition:left .15s ease; }
       .auto-sw.on{ background:var(--gold); border-color:var(--gold); }
-      .auto-sw.on .auto-sw-knob{ left:22px; }
+      .auto-sw.on .auto-sw-knob{ left:18px; }
       /* ပွဲတန်း = ဇယား (ဓာတ်ပုံ ပုံစံ) — အပေါ်ဆုံး header လိုင်း: အချိန် (ဘယ်) · ဂိုးရလဒ် (အလယ်)
          header အောက်: အိမ်ရှင် အကွက် | ဧည့်သည် အကွက် (အမည်+ဘောဒီစျေး အပေါ်, ထိုးငွေ အောက်)
          O/U ကော်လံ ညာဘက် အရင်အတိုင်း — အပေါ် အကွက် header+အသင်း လိုင်း နှစ်ခုစာ ဆန့်, အောက် အကွက် ငွေ လိုင်းမှာ
@@ -1179,7 +1182,7 @@
 
       <!-- ======= ပွဲစဉ် (ရလဒ် + ပေါက်စျေး အပါ) ======= -->
       <section class="page" id="page-fixtures">
-        <div class="fx-page-head"><h2 class="page-title">ပွဲစဉ်</h2><span class="auto-sw-wrap"><span class="auto-sw-label">Auto</span><button type="button" class="auto-sw" id="autoFixturesToggle" role="switch" aria-checked="false" aria-label="Auto ပွဲစဉ် ဆွဲမည်"><span class="auto-sw-knob"></span></button></span></div>
+        <div class="fx-page-head"><h2 class="page-title">ပွဲစဉ်</h2><span class="auto-sw-col"><span class="auto-sw-wrap"><span class="auto-sw-label">Auto Fixtures</span><button type="button" class="auto-sw" id="autoFixturesToggle" role="switch" aria-checked="false" aria-label="Auto Fixtures"><span class="auto-sw-knob"></span></button></span><span class="auto-sw-wrap"><span class="auto-sw-label">Auto odds</span><button type="button" class="auto-sw" id="autoOddsToggle" role="switch" aria-checked="false" aria-label="Auto odds"><span class="auto-sw-knob"></span></button></span></span></div>
         <button class="fx-add-btn" id="addFixtureOpen">＋ ပွဲစဉ် အသစ် ထည့်ရန်</button>
         <button class="set-btn" id="remoteFixturesRefresh" style="margin-bottom:8px">↻ ပွဲစဉ် ဆွဲမည်</button>
         <div id="fixtureList"></div>
@@ -1235,7 +1238,7 @@
         <div class="set-card" id="formulaRefCard" style="margin-top:12px">
           <div id="formulaRef"></div>
         </div>
-        <div class="set-version">v2.77 · versionCode 88</div>
+        <div class="set-version">v2.78 · versionCode 89</div>
       </section>
     </main>
 
@@ -2798,6 +2801,39 @@
       try { localStorage.setItem(AUTO_FIXTURES_KEY, autoFixtures ? '1' : '0'); } catch (e) {}
     }
     var autoFixtures = loadAutoFixtures();
+    /* v2.78 — Auto odds (Pho Dec 16 20:27-20:30): a SECOND small switch
+       under Auto Fixtures. OFF by default (prices stay typed-only until
+       the user opens it). When ON, the published fixture JSON carries
+       the 23maung opening price (bodyPrice/bodySide/ou) and the merge
+       fills it ONCE into a BLANK price only — the standing price
+       (tay zay) at first fill. A price already there (typed by the
+       user, or auto-filled earlier) is NEVER overwritten: later
+       published prices are updates and are not taken. The user edits
+       the price himself after that. Persisted like Auto Fixtures. */
+    var AUTO_ODDS_KEY = 'offfl_auto_odds';
+    function loadAutoOdds(){
+      try { return localStorage.getItem(AUTO_ODDS_KEY) === '1'; } catch (e) { return false; }
+    }
+    function saveAutoOdds(){
+      try { localStorage.setItem(AUTO_ODDS_KEY, autoOdds ? '1' : '0'); } catch (e) {}
+    }
+    var autoOdds = loadAutoOdds();
+    function syncAutoOddsSwitch(){
+      var b = document.getElementById('autoOddsToggle');
+      if (!b) return;
+      b.classList.toggle('on', !!autoOdds);
+      b.setAttribute('aria-checked', autoOdds ? 'true' : 'false');
+    }
+    function setAutoOdds(on){
+      autoOdds = !!on;
+      saveAutoOdds();
+      syncAutoOddsSwitch();
+      /* Turning ON fills blank prices at once. force=true: the cached
+         JSON may be byte-identical to the last fetch (merged while
+         odds were OFF, prices blank) — the raw-bytes skip must not
+         block the first fill. */
+      if (autoOdds) fetchRemoteFixtures(true, true);
+    }
     function syncAutoFixturesSwitch(){
       var b = document.getElementById('autoFixturesToggle');
       if (!b) return;
@@ -2810,6 +2846,11 @@
       syncAutoFixturesSwitch();
       renderFixtures(); /* v2.62 — the list itself changes with the toggle: OFF hides the auto rows at once, ON shows them again (the fetch re-renders too, after the merge). */
       if (autoFixtures) fetchRemoteFixtures(true);
+    }
+    /* Price-string shape, same rule as the fixture sheet's validPrice
+       (defined later in the file; this copy is callable from here). */
+    function remotePriceOk(s){
+      return typeof s === 'string' && /^(?:=[+-]?\d+|=[+-]|=|\d*[+-]\d+|\d+[+-]|\d+=)$/.test(s);
     }
     /* Validate the fetched payload: { v:1, footballDay, generatedAt,
        fixtures: [...] }; each fixture has the app's own field names. */
@@ -2831,6 +2872,12 @@
         if (typeof f.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(f.date)) return false;
         if (typeof f.time !== 'string' || !/^\d{1,2}:\d{2}$/.test(f.time)) return false;
         if (typeof f.kickoffUtc !== 'string' || Number.isNaN(Date.parse(f.kickoffUtc))) return false;
+        /* v2.78 — optional opening prices. Absent = no price published
+           (old JSON / no odds row yet); present must be a real price
+           string in the app's own format, side home/away. */
+        if (f.bodyPrice !== undefined && !remotePriceOk(f.bodyPrice)) return false;
+        if (f.ou !== undefined && !remotePriceOk(f.ou)) return false;
+        if (f.bodySide !== undefined && f.bodySide !== 'home' && f.bodySide !== 'away') return false;
       }
       return true;
     }
@@ -2857,13 +2904,46 @@
     function sameRemoteMatch(a, b){
       return matchDedupeKey(a) === matchDedupeKey(b);
     }
-    /* Merge one fetched list into matches. Returns the number added.
-       Existing fixtures (manual or auto-added earlier) are never
-       touched; a merged fixture keeps the remote league tag and blank
-       prices. Teams are taught so the Board resolves them. */
+    /* v2.78 — fill the opening price into BLANK fields only, once.
+       oddsBodyDone/oddsOuDone stamp a field the moment it holds a
+       price (auto-filled here, or already typed by the user when the
+       merge sees it), so clearing a price later never refills it and
+       a later published price (an update) never overwrites anything.
+       A field still blank because no price was published yet stays
+       unstamped and fills when a price first appears. Swapped
+       home/away (same match, other orientation) flips the giving
+       side. Returns how many fields were filled. */
+    function fillAutoOdds(mt, f, home, away){
+      if (!autoOdds || !mt) return 0;
+      var filled = 0;
+      var swapped = canonTeam(mt.home) === away && canonTeam(mt.away) === home;
+      if (mt.bodyPrice){ mt.oddsBodyDone = 1; }
+      else if (!mt.oddsBodyDone && f.bodyPrice){
+        mt.bodyPrice = f.bodyPrice;
+        var side = (f.bodySide === 'away') ? 'away' : 'home';
+        mt.bodySide = swapped ? (side === 'home' ? 'away' : 'home') : side;
+        mt.oddsBodyDone = 1;
+        filled++;
+      }
+      if (mt.ou){ mt.oddsOuDone = 1; }
+      else if (!mt.oddsOuDone && f.ou){
+        mt.ou = f.ou;
+        mt.oddsOuDone = 1;
+        filled++;
+      }
+      return filled;
+    }
+    /* Merge one fetched list into matches. Returns { added, priced }.
+       Existing fixtures are never deleted or duplicated; the only
+       change to an existing row is a blank price filled once when
+       Auto odds is ON (fillAutoOdds). New fixtures are added ONLY
+       when Auto Fixtures is ON — with Auto Fixtures OFF and Auto odds
+       ON, the fetch only prices fixtures already on the phone.
+       Teams are taught so the Board resolves them. */
     function mergeRemoteFixtures(list){
-      if (!Array.isArray(list)) return 0;
-      var added = 0;
+      var result = { added: 0, priced: 0 };
+      if (!Array.isArray(list)) return result;
+      var touched = 0;
       list.forEach(function(f){
         var home = canonTeam(f.home), away = canonTeam(f.away);
         var probe = { date: f.date, home: home, away: away, leagueEn: f.leagueEn };
@@ -2872,27 +2952,37 @@
            above is the protection now; the raw-bytes skip alone could
            not do it). */
         if (isDeletedFixture(matchDedupeKey(probe))) return;
-        var dup = false;
+        var existing = null;
         for (var i = 0; i < matches.length; i++){
-          if (sameRemoteMatch(probe, matches[i])){ dup = true; break; }
+          if (sameRemoteMatch(probe, matches[i])){ existing = matches[i]; break; }
         }
-        if (dup) return;
+        if (existing){
+          var before = existing.bodyPrice + '|' + existing.ou + '|' +
+            (existing.oddsBodyDone || 0) + '|' + (existing.oddsOuDone || 0);
+          result.priced += fillAutoOdds(existing, f, home, away);
+          var after = existing.bodyPrice + '|' + existing.ou + '|' +
+            (existing.oddsBodyDone || 0) + '|' + (existing.oddsOuDone || 0);
+          if (after !== before) touched++;
+          return;
+        }
+        if (!autoFixtures) return; /* v2.78 — odds-only: price existing rows, add none */
         var homeMm = (TEAM_MM[home] || f.homeMm || '');
         var awayMm = (TEAM_MM[away] || f.awayMm || '');
         var mt = { id: 'm' + Date.now().toString(36) + (remoteFixtureSeq++).toString(36), date: f.date, time: f.time,
           leagueMm: f.leagueMm, leagueEn: f.leagueEn, home: home, away: away,
           homeMm: homeMm, awayMm: awayMm, bodyPrice: '', bodySide: 'home', ou: '',
           scoreH: 0, scoreA: 0, ft: false, changed: false, amtH: 0, amtA: 0, auto: 1 }; /* v2.62 — auto-loaded: Auto OFF hides this row from the fixtures list */
+        result.priced += fillAutoOdds(mt, f, home, away);
         matches.push(mt);
         teachTeamName(home, homeMm);
         teachTeamName(away, awayMm);
-        added++;
+        result.added++;
       });
-      if (added > 0){
+      if (result.added > 0 || result.priced > 0 || touched > 0){
         persist();
         renderFixtures(); renderLedger(); renderResults(); renderPrices();
       }
-      return added;
+      return result;
     }
     function storeRemoteFixtures(raw){
       remoteFixturesRaw = raw;
@@ -2925,12 +3015,14 @@
        toast(): 'added N' / 'no new fixtures' / 'already latest' /
        'no connection'. Returns a promise (the number added, or false
        when nothing changed). */
-    function fetchRemoteFixtures(manual){
+    function fetchRemoteFixtures(manual, force){
       /* v2.61b — Auto OFF gates ALL auto fetching (Pho Dec 8 20:42):
          default OFF; fixtures appear only when he turns Auto ON. The
          pull button and the boot fetch both come through here, so one
-         gate covers both. Stored fixtures are never touched by this. */
-      if (!autoFixtures){ if (manual) toast('Auto ပိတ်ထားတယ်'); return Promise.resolve(false); }
+         gate covers both. Stored fixtures are never touched by this.
+         v2.78 — Auto odds ON also fetches (to price existing rows),
+         even with Auto Fixtures OFF; the merge then adds no fixtures. */
+      if (!autoFixtures && !autoOdds){ if (manual) toast('Auto ပိတ်ထားတယ်'); return Promise.resolve(false); }
       if (typeof fetch !== 'function'){ if (manual) toast('no connection'); return Promise.resolve(false); }
       var ctrl = null, timer = null;
       if (typeof AbortController !== 'undefined'){
@@ -2947,14 +3039,15 @@
         if (typeof raw !== 'string' || raw.length > REMOTE_FIXTURES_MAX_BYTES) throw new Error('too big');
         var obj = JSON.parse(raw);
         if (!validateRemoteFixtures(obj)) throw new Error('invalid');
-        if (raw === remoteFixturesRaw){
+        if (raw === remoteFixturesRaw && !force){
           if (manual) toast('already latest');
           return false;
         }
-        var added = mergeRemoteFixtures(obj.fixtures);
+        var merged = mergeRemoteFixtures(obj.fixtures);
         storeRemoteFixtures(raw);
-        if (manual) toast(added > 0 ? ('ပွဲစဉ် ' + added + ' ပွဲ ထည့်ပြီး ✓') : 'ပွဲစဉ် အသစ် မရှိပါ');
-        return added;
+        if (manual) toast(merged.added > 0 ? ('ပွဲစဉ် ' + merged.added + ' ပွဲ ထည့်ပြီး ✓')
+          : (merged.priced > 0 ? ('စျေး ' + merged.priced + ' ခု ထည့်ပြီး ✓') : 'ပွဲစဉ် အသစ် မရှိပါ'));
+        return merged;
       }).catch(function(){
         if (manual) toast('no connection');
         return false;
@@ -6471,6 +6564,7 @@
          inside #fixtureList, v2.61) + new JS still toggles — it never
          fires with new HTML, since the switch is not inside the list. */
       var asw = e.target.closest('#autoFixturesToggle'); if (asw){ setAutoFixtures(!autoFixtures); return; }
+      var osw = e.target.closest('#autoOddsToggle'); if (osw){ setAutoOdds(!autoOdds); return; }
       /* v2.59 — league toggle (delegation on the static #fixtureList:
          the buttons are generated inside it, so they cannot be wired
          directly at boot; old HTML + new JS must not throw). */
@@ -7064,6 +7158,9 @@
        so direct wiring survives every render. */
     var atg = document.getElementById('autoFixturesToggle');
     if (atg) atg.addEventListener('click', function(){ setAutoFixtures(!autoFixtures); });
+    /* v2.78 — Auto odds switch: same direct null-guarded wiring. */
+    var otg = document.getElementById('autoOddsToggle');
+    if (otg) otg.addEventListener('click', function(){ setAutoOdds(!autoOdds); });
     document.getElementById('teamNamesList').addEventListener('click', function(e){
       var ed = e.target.closest('[data-tn-edit]');
       if (ed){ openTeamNameSheetEdit(ed.getAttribute('data-tn-edit')); return; }
@@ -7210,6 +7307,7 @@
     dedupeStoredMatches(); /* v2.61d — stored duplicate fixtures cleaned BEFORE the first render (called here, not with the other migrations, because matchDedupeKey needs canonTeam/ALIASES, built above) */
     stampAutoFixtures(); /* v2.62 — pre-v2.62 stored rows classified against the cached remote JSON BEFORE the first render (same late-boot reason: matchDedupeKey needs canonTeam/ALIASES) */
     syncAutoFixturesSwitch(); /* v2.62 — the static header switch must reflect the persisted Auto state at boot (it is no longer re-rendered by renderFixtures) */
+    syncAutoOddsSwitch(); /* v2.78 — same for the Auto odds switch */
     renderOverflow();
     renderFixtures();
     renderResults();
