@@ -1238,7 +1238,7 @@
         <div class="set-card" id="formulaRefCard" style="margin-top:12px">
           <div id="formulaRef"></div>
         </div>
-        <div class="set-version">v2.80 · versionCode 91</div>
+        <div class="set-version">v2.82 · versionCode 93</div>
       </section>
     </main>
 
@@ -2850,7 +2850,10 @@
     /* Price-string shape, same rule as the fixture sheet's validPrice
        (defined later in the file; this copy is callable from here). */
     function remotePriceOk(s){
-      return typeof s === 'string' && /^(?:=[+-]?\d+|=[+-]|=|\d*[+-]\d+|\d+[+-]|\d+=)$/.test(s);
+      /* v2.82 audit — prar cap 100 (see parseLine): '1+150' is not a price. */
+      if (typeof s !== 'string' || !/^(?:=[+-]?\d+|=[+-]|=|\d*[+-]\d+|\d+[+-]|\d+=)$/.test(s)) return false;
+      var rm = s.match(/(\d+)$/);
+      return !rm || parseInt(rm[1], 10) <= 100;
     }
     /* Validate the fetched payload: { v:1, footballDay, generatedAt,
        fixtures: [...] }; each fixture has the app's own field names. */
@@ -3404,6 +3407,7 @@
       s = s.replace(/(\d)=/g, '$1\u0003');
       s = s.replace(/=([+-])/g, function(m, sign){ return '\u0003' + (sign === '+' ? '\u0004' : '\u0005'); });
       s = s.replace(/^(\s*)=(?=\s|$)/, '$1\u0003');
+      s = s.replace(/^(\s*)-(?=\d)/, '$1\u0005'); /* v2.82 Pho Dec 21 canon: signed price-first '-50 Liverpool 5000' / '-50 Liverpool GP 5000' is a real form — the leading '-' is the prar sign, never a separator (bare unsigned '50 ... GP' stays red, see parseLine audit). Line-start only: a '-' elsewhere ('Liverpool -5000') keeps separator meaning. */
       s = s.replace(/\+{2,}/g, ' '); /* v2.75 Pho Dec 13 11:51: '+++' junk runs are separators; single '+' keeps meaning (prices 1+35, g+) */
       s = s.replace(/[.,\/:=_\-~(){};'"!`´°•·×✕✖@\[\]*#$%^&|\\<>?၊။…–—‘’“”\u200b\u200c\u200d\ufeff]/g, ' ');
       s = s.replace(/\u0001/g, '.').replace(/\u0002/g, '-').replace(/\u0003/g, '=').replace(/\u0004/g, '+').replace(/\u0005/g, '-');
@@ -3488,8 +3492,26 @@
     /* prevTeam = အနီးဆုံး အရှေ့က မှန်တဲ့ body စာကြောင်းရဲ့ အသင်း — အသင်း မပါတဲ့
        ဂိုးစာကြောင်း သက်သက် (ဥပမာ "ဂိုးပေါ် ၁၀၀၀၀" / "Gunder10000") ဆို အဲ့ဒီ ပွဲကို ကပ်တယ် */
         function parseLine(raw, prevTeam){
-      var s = normBoardLine(toLat(raw));
+      var rawLat = toLat(raw);
+      var s = normBoardLine(rawLat);
       if (!s) return null;
+      /* v2.82 audit — red-line guards (green-but-wrong fixes):
+         (a) mid-line '=' before an amount ('Liverpool = 5000') was
+             separator-stripped and silently dropped; '=' is a price
+             sign, never a team/amount separator. Leading price forms
+             ('=50 New', '=-50 New', '1= New') and trailing junk after
+             a body amount ('Fulham 3000= GP 5000', v2.75) untouched.
+         (b) numbered-list marker ('1. Liverpool 5000') — the '1' was
+             eaten as a draw price (=-1). Red, unless the leading
+             number is part of the team name ('1. FC Koln', below). */
+      var auditBad = false;
+      for (var eqi = 0; eqi < rawLat.length; eqi++){
+        if (rawLat[eqi] !== '=') continue;
+        var eqPrev = rawLat.slice(0, eqi).trim();
+        var eqNext = rawLat.slice(eqi + 1).trim();
+        if (eqPrev && /^\d/.test(eqNext)) auditBad = true;
+      }
+      var listMarker = /^\s*\d+\s*[.)]\s+\S/.test(rawLat);
       /* v2.75 — Pho Dec 13 11:51: amount BEFORE the BOTH/mixed keyword with
          no amount after ('Geta ~600 ~အောက်စုံ') = same BOTH bet, amount on
          both legs. Move the amount after the keyword and parse normally. */
@@ -3510,17 +3532,65 @@
       var amount = ex.amount;
       var rest = ex.rest;
       var price = null;
-      var pm = rest.match(/^(=[+-]?\d+|=[+-]|=|[+-]?\d+(?:[+-]\d+)?|\d+[+\-=])\s+(.+)$/);
+      /* v2.82 audit — a leading number that is part of the team name
+         ('1. FC Koln 5000', '1. FC Koln GP 5000', combined
+         '1. FC Koln 3000 GP 5000') is NOT a price: if the whole rest
+         (goal keyword / combined body amount stripped) resolves as a
+         team, skip price extraction entirely. A real leading price
+         ('50 Liverpool', '1+35 1. FC Koln') never resolves whole, so
+         draw/typed prices keep working exactly as before. */
+      var leadingNumberTeam = false;
+      if (/^\d+\s/.test(rest)){
+        var lt = rest;
+        var lBoth = stripBothKw(lt), lMixed = stripMixedBothKw(lt);
+        if (lMixed) lt = lMixed.rest;
+        else if (lBoth) lt = lBoth.rest;
+        else {
+          var lStrip = stripOuKw(lt, OU_OVER_KW);
+          if (lStrip === null) lStrip = stripOuKw(lt, OU_UNDER_KW);
+          if (lStrip === null) lStrip = stripKwWord(lt, OU_OVER_WORD);
+          if (lStrip === null) lStrip = stripKwWord(lt, OU_UNDER_WORD);
+          if (lStrip !== null) lt = lStrip;
+        }
+        if (resolveTeamName(lt)) leadingNumberTeam = true;
+        else {
+          var lBody = lt.match(/^(.*?)(\d+(?:\.\d+)?)[\s=+\-]*$/);
+          if (lBody && lBody[1].trim() && resolveTeamName(lBody[1].trim())) leadingNumberTeam = true;
+        }
+      }
+      if (listMarker && !leadingNumberTeam) auditBad = true;
+      var pm = leadingNumberTeam ? null : rest.match(/^(=[+-]?\d+|=[+-]|=|[+-]?\d+(?:[+-]\d+)?|\d+[+\-=])\s+(.+)$/);
       if (pm) { price = pm[1]; rest = pm[2].trim(); }
-      else {
-        /* v2.53b — draw price stuck to the team name (Pho Dec 6: `-50New` —
-           normBoardLine က ရှေ့ `-` ကို စားသွားလို့ `50New` ကျန်တယ်; bare
-           `50` ကလည်း အတူတူ draw စျေးပဲ). သုံးမျိုး (=-N / -N / N) ပဲ stuck
+      else if (!leadingNumberTeam) {
+        /* v2.53b — draw price stuck to the team name (Pho Dec 6: `-50New`;
+           v2.82: normBoardLine now PRESERVES the leading '-' sign, so
+           `-50New` / `-50Liverpool GP` keep price '-50'; bare `50` is the
+           unsigned draw price). သုံးမျိုး (=-N / -N / N) ပဲ stuck
            အနေနဲ့ လက်ခံတယ်; တခြား stuck စျေး (ဥပမာ `1+35New`) က အရင်လို
            အနီပဲ. Goal လိုင်း stuck (`50ဂိုးအပေါ်`) ကလည်း ဒီအတိုင်း parse
            တယ် — spaced `50 ဂိုးအပေါ်` အရင် ကတည်းက parse ပြီးသား မို့. */
         var ps = rest.match(/^(=-(\d+)|-(\d+)|(\d+))([A-Za-z\u1000-\u109F].*)$/);
         if (ps) { price = ps[1]; rest = ps[5].trim(); }
+        else {
+          /* v2.82 Pho Dec 21 canon: signed/full price stuck straight to a
+             goal keyword with no team and no space ('3-50gp5000' — real
+             form, green; also 3+50gp / 1+35gp / +50gp / =+50gp / GA and
+             Burmese/word keywords, same as their spaced forms). The whole
+             rest must be exactly price + keyword, so a price stuck to a
+             TEAM ('1+35New', '3-50Liverpool GP') still stays red, and a
+             bare unsigned price ('50gp5000', via ps above) still hits the
+             audit red below. */
+          var stuckKws = OU_BOTH_OVER_KW.concat(OU_BOTH_UNDER_KW, OU_OVER_KW, OU_UNDER_KW, OU_OVER_WORD, OU_UNDER_WORD);
+          for (var ski = 0; ski < stuckKws.length; ski++){
+            var skw = stuckKws[ski];
+            if (rest.length > skw.length && rest.toLowerCase().endsWith(skw.toLowerCase())){
+              var spre = rest.slice(0, rest.length - skw.length);
+              if (/^(=[+-]\d+|[+-]\d+|\d+[+-]\d+)$/.test(spre)){
+                price = spre; rest = rest.slice(spre.length).trim(); break;
+              }
+            }
+          }
+        }
       }
       var market = 'body', pick = null, bodyAmount = 0, isBoth = false;
       /* v2.23 — BOTH keywords checked FIRST (they are not single goal legs). */
@@ -3602,6 +3672,25 @@
         if (dm) price = '=-' + dm[1];
         else if (/^\d+$/.test(price)) price = '=-' + price;
       }
+      /* v2.82 audit — impossible / misplaced leading price:
+         (a) prar over 100 ('1+150', '1+350', '=-150', bare '150')
+             can never exist — boundary pays at most the full stake
+             (bare-sign N+ = +100 is the ceiling). Red whole line.
+             Main is NOT capped here (typed main stays as entered).
+         (b) UNSIGNED bare price (bare N / =N, no sign) on a goal-only
+             line ('50 Liverpool GP 5000', '50 GP 5000', '50gp5000')
+             was eaten as the OU price (prar would settle 0). Red.
+             Pho Dec 21 canon: a SIGNED price-first is a real form and
+             stays GREEN on goal lines too — '-50 Liverpool GP 5000',
+             '=-50 ... GP', '+50 ... GP', '=+50 ... GP', '3-50gp5000'
+             (priceParts: -50 / =-50 = main 0 prar -50). On a body or
+             combined/both line (bodyAmount) bare N / -N canonicalizes
+             to '=-N' above, exactly as before. */
+      if (price != null){
+        var prarM = price.match(/(\d+)$/);
+        if (prarM && parseInt(prarM[1], 10) > 100) auditBad = true;
+        if (market === 'ou' && !bodyAmount && /^(?:=\d+|\d+)$/.test(price)) auditBad = true;
+      }
       var mt = teamEn ? matchForTeam(teamEn) : null;
       var hasFixture = !!mt;
       var hasPrice = false;
@@ -3610,7 +3699,7 @@
         else if (market === 'ou') hasPrice = !!(price || mt.ou);
         else hasPrice = !!(price || mt.bodyPrice);
       }
-      return { valid: !!(teamEn && amount > 0 && hasFixture && hasPrice), amount: amount, price: price, teamEn: teamEn, teamRaw: rest, market: market, pick: pick, bodyAmount: bodyAmount };
+      return { valid: !!(!auditBad && teamEn && amount > 0 && hasFixture && hasPrice), amount: amount, price: price, teamEn: teamEn, teamRaw: rest, market: market, pick: pick, bodyAmount: bodyAmount };
     }
     function boardLines(){
       var raws = boardInput.value.split('\n');
@@ -3809,6 +3898,11 @@
     var FX_PRICE_DEFAULT = { fBody: '1+35', fOu: '3-55' };
     function parseFxPrice(s){
       var t = String(s == null ? '' : s).replace(/\s/g, '');
+      /* v2.82 audit — prar cap 100 in every form ('1+150', '=-150',
+         bare '150' draw): editor/stepper reject it like validPrice.
+         Already-stored legs still settle via priceParts unchanged. */
+      var capM = t.match(/^(?:\d+)?[+-](\d+)$/) || t.match(/^=[+-]?(\d+)$/) || t.match(/^-?(\d+)$/);
+      if (capM && parseInt(capM[1], 10) > 100) return null;
       /* v2.53b — draw-price forms (Pho Dec 6 + Dec 7 23:18): သရေ/လည်ပယ်
          (main-0) body လိုင်းမှာ စျေး အပေါင်း ဘယ်တော့မှ မရှိဘူး, အနှုတ်ပဲ —
          `=-N`, `-N`, bare `N` သုံးမျိုး လုံး main 0, prar −N, canonical
@@ -4243,7 +4337,12 @@
          ဘုတ်စာ မရှင်းဘူး — တစ်ကြောင်း ဖျက်ပြီး ပြန်သိမ်းလို့ရတယ် */
       var seenLeg = {}, hasDupLeg = false;
       for (var di = 0; di < legs.length; di++){
-        var lk = legs[di].matchId + '|' + legs[di].market + '|' + legs[di].pick + '|' + legs[di].price + '|' + legs[di].amount;
+        /* v2.82 audit — duplicate key uses the CANONICAL price
+           (main:prar via priceParts), so '01+35' vs '1+35' (and
+           '1+035', '=+50' vs '+50', '1+' vs '1+100') are the same
+           leg. The stored/displayed price stays exactly as typed. */
+        var lkParts = priceParts(legs[di].price || '');
+        var lk = legs[di].matchId + '|' + legs[di].market + '|' + legs[di].pick + '|' + lkParts.goals + ':' + lkParts.price + '|' + legs[di].amount;
         if (seenLeg[lk]){ hasDupLeg = true; break; }
         seenLeg[lk] = true;
       }
@@ -6575,7 +6674,11 @@
       var p = e.target.closest('[data-step]'); if (p) openPriceSheet(p.dataset.mid, p.dataset.step);
     });
     document.getElementById('fixtureClose').addEventListener('click', closeFixtureSheet);
-    function validPrice(s){ return /^(?:=[+-]?\d+|=[+-]|=|\d*[+-]\d+|\d+[+-]|\d+=)$/.test(s); }
+    function validPrice(s){ /* v2.82 audit — prar cap 100: '1+150'/'1+350' rejected */
+      if (!/^(?:=[+-]?\d+|=[+-]|=|\d*[+-]\d+|\d+[+-]|\d+=)$/.test(s)) return false;
+      var vm = s.match(/(\d+)$/);
+      return !vm || parseInt(vm[1], 10) <= 100;
+    }
     document.getElementById('fixtureSave').addEventListener('click', function(){
       if (!fixtureCtx) return;
       var leagueSel = document.getElementById('fLeague').value;
