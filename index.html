@@ -1238,7 +1238,7 @@
         <div class="set-card" id="formulaRefCard" style="margin-top:12px">
           <div id="formulaRef"></div>
         </div>
-        <div class="set-version">v2.78 · versionCode 89</div>
+        <div class="set-version">v2.80 · versionCode 91</div>
       </section>
     </main>
 
@@ -3333,7 +3333,8 @@
     /* ဂိုး Over/Under နောက်ဆက် စကားလုံးတွေ — အရှည်ဆုံး အရင် စစ်တယ် (တိုတဲ့ နောက်ဆက်က
        ရှည်တဲ့ နောက်ဆက်ရဲ့ အစိတ်အပိုင်းကို လုမသွားအောင်)။ လက်တင် စာလုံးတွေကို
        အကြီး/အသေး မခွဲဘဲ စစ်တယ် (Goldover / GoldOver / GOLDOVER အကုန် တူတူပဲ) */
-    var OU_OVER_KW = ['ဂိုးပေါင်းအပေါ်','ဂိုးအပေါ်','ဂိုးပေါ်','Goldover','goalover','ဂိုးOver','ဂိုးup','goalအပေါ်','Goalပေါ်','Gအပေါ်','Gပေါ်','Goalpaw','Goalp','Gover','Gpaw','GoldP','GP','goldup','goalup','goup','gup','goover','go+','g+','gold+','goal+','gp']
+    /* v2.80 — Pho Dec 21: 'goapaw / Gapaw / Goalapaw' = ဂိုးပေါ် (goal-over), same as Goalpaw/Gpaw. Case-insensitive via stripOuKw. */
+    var OU_OVER_KW = ['ဂိုးပေါင်းအပေါ်','ဂိုးအပေါ်','ဂိုးပေါ်','Goldover','goalover','ဂိုးOver','ဂိုးup','goalအပေါ်','Goalပေါ်','Gအပေါ်','Gပေါ်','Goalapaw','Goalpaw','Goapaw','Gapaw','Goalp','Gover','Gpaw','GoldP','GP','goldup','goalup','goup','gup','goover','go+','g+','gold+','goal+','gp']
       .sort(function(a,b){ return b.length - a.length; });
     var OU_UNDER_KW = ['ဂိုးပေါင်းအောက်','ဂိုးအအောက်','ဂိုးအောက်','goalအအောက်','goalအောက်','Goldunder','ဂိုးunder','ဂိုးDown','ဂိုးout','ဂိုးA','6အောက်','Gအအောက်','Gအောက်','Gunder','Goalout','goalunder','GoldA','GA','golddown','goaldown','godown','gounder','goala','Gout','Gd','gdown','go-','g-','gold-','goal-']
       .sort(function(a,b){ return b.length - a.length; });
